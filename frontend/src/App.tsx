@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react';
+import './App.css';
+import { LoginView } from './auth/components/LoginView';
+import { getMeRequest, logoutRequest } from './auth/services/auth.service';
+import type { AuthUser } from './auth/types/Auth';
+import { Header } from './components/organisms/Header';
+import { PosView } from './pos/components/PosView';
+import type { NavTab } from './pos/types/Pos';
+
+export function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
+  const [activeTab, setActiveTab] = useState<NavTab>('pos');
+
+  useEffect(() => {
+    const verifySession = async () => {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setCheckingAuth(false);
+        return;
+      }
+
+      const me = await getMeRequest();
+      if (me) {
+        setUser(me);
+      } else {
+        localStorage.removeItem('token');
+        localStorage.removeItem('usuario');
+        localStorage.removeItem('rol');
+      }
+      setCheckingAuth(false);
+    };
+
+    const onExpired = () => {
+      setUser(null);
+      setActiveTab('pos');
+    };
+
+    window.addEventListener('auth:expired', onExpired);
+    verifySession();
+    return () => window.removeEventListener('auth:expired', onExpired);
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutRequest();
+    localStorage.removeItem('token');
+    localStorage.removeItem('usuario');
+    localStorage.removeItem('rol');
+    setUser(null);
+    setActiveTab('pos');
+  };
+
+  if (checkingAuth) {
+    return (
+      <main className="placeholder-main">
+        <div className="placeholder-card">
+          <h1>Taquería Gon</h1>
+          <p>Verificando sesión...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return <LoginView onLoginSuccess={(loggedUser) => setUser(loggedUser)} />;
+  }
+
+  return (
+    <div className="app-shell">
+      <Header
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        userLabel={`${user.usuario} · ${user.rol}`}
+        rol={user.rol}
+        onLogout={handleLogout}
+      />
+
+      {activeTab === 'pos' ? (
+        <PosView />
+      ) : (
+        <main className="placeholder-main">
+          <div className="placeholder-card">
+            <h1>Vista de {activeTab}</h1>
+            <p>Esta sección la conectaremos en el siguiente paso.</p>
+          </div>
+        </main>
+      )}
+    </div>
+  );
+}
+
+export default App;

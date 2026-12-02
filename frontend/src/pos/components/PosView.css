@@ -1,0 +1,665 @@
+.pos-main {
+  flex: 1;
+  padding: 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.keypad-panel {
+  flex: 7;
+  background-color: #FFFFFF;
+  border: 1px solid #DFBFBC;
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  .steps-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    ul {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .step-pill {
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: none;
+      background-color: #F7ECE7;
+      color: #58413F;
+      font-family: "Instrument Sans", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &.active {
+        background-color: #7D1017;
+        color: #FFFFFF;
+      }
+    }
+
+    .clear-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 8px;
+      background-color: transparent;
+      color: #58413F;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover {
+        background-color: #FDF1ED;
+      }
+    }
+  }
+
+  .calc-display {
+    background-color: #FDF1ED;
+    border: 1px solid #DFBFBC;
+    border-radius: 16px;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+
+    .calc-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      .calc-prompt {
+        font-size: 12px;
+        font-weight: 600;
+        color: #58413F;
+      }
+
+      .calc-preview {
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 38px;
+        font-weight: 700;
+        line-height: 1.1;
+        color: #1F1B18;
+      }
+    }
+
+    .person-indicator {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+
+      span:first-child {
+        font-size: 12px;
+        font-weight: 600;
+        color: #58413F;
+      }
+
+      .person-badge {
+        padding: 4px 12px;
+        border-radius: 9999px;
+        background-color: #FEC24A;
+        color: #412D00;
+        font-size: 12px;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .keypad-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 0;
+
+    .extra-qty-picker {
+      width: 100%;
+      max-width: 440px;
+      background-color: #FDF1ED;
+      border: 1px solid #DFBFBC;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+
+      .extra-qty-title {
+        margin: 0;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 18px;
+        font-weight: 600;
+        color: #1F1B18;
+      }
+
+      .extra-qty-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .extra-qty-num {
+        width: 56px;
+        height: 56px;
+        border-radius: 9999px;
+        border: 1px solid #DFBFBC;
+        background-color: #FFFFFF;
+        color: #1F1B18;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        cursor: pointer;
+
+        &.active {
+          background-color: #7D1017;
+          border-color: #7D1017;
+          color: #FFFFFF;
+        }
+      }
+
+      .extra-qty-done {
+        padding: 8px 20px;
+        border-radius: 9999px;
+        border: none;
+        background-color: #7D1017;
+        color: #FFFFFF;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    }
+
+    .circle-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      max-width: 440px;
+      width: 100%;
+    }
+
+    .circle-btn {
+      width: 84px;
+      height: 84px;
+      border-radius: 9999px;
+      border: 1px solid #DFBFBC;
+      background-color: #FDF1ED;
+      color: #1F1B18;
+      font-family: "Afacad Flux", sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      cursor: pointer;
+
+      &:hover {
+        background-color: #FEC24A;
+        color: #412D00;
+      }
+
+      &.option-btn {
+        width: 96px;
+        height: 96px;
+        font-family: "Instrument Sans", sans-serif;
+        font-size: 12px;
+      }
+
+      &.active {
+        background-color: #7D1017;
+        border-color: #7D1017;
+        color: #FFFFFF;
+      }
+
+      &.mix-btn {
+        background-color: #FEC24A;
+        border-color: #7C5800;
+        color: #412D00;
+      }
+
+      .option-price {
+        font-family: "Source Code Pro", monospace;
+        font-size: 12px;
+        opacity: 0.85;
+      }
+    }
+
+    .keypad-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+      max-width: 440px;
+      padding-top: 12px;
+      border-top: 1px solid #DFBFBC;
+
+      .back-btn {
+        width: 64px;
+        height: 64px;
+        border-radius: 9999px;
+        border: 1px solid #DFBFBC;
+        background-color: #FFFFFF;
+        color: #1F1B18;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+
+        &:hover {
+          background-color: #FDF1ED;
+        }
+      }
+
+      .equals-btn {
+        flex: 1;
+        height: 64px;
+        border-radius: 9999px;
+        border: none;
+        background-color: #7D1017;
+        color: #FFFFFF;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 22px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+
+        &:hover {
+          background-color: #9E2A2B;
+        }
+      }
+    }
+  }
+}
+
+.comanda-panel {
+  flex: 5;
+  background-color: #FFFFFF;
+  border: 1px solid #DFBFBC;
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  .comanda-top {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #DFBFBC;
+
+    .comanda-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      h2 {
+        margin: 0;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 24px;
+        font-weight: 600;
+      }
+
+      .order-code {
+        font-family: "Source Code Pro", monospace;
+        font-size: 14px;
+        font-weight: 600;
+        color: #58413F;
+      }
+    }
+
+    .service-toggle {
+      display: flex;
+      gap: 8px;
+
+      button {
+        flex: 1;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid #DFBFBC;
+        background-color: #FFFFFF;
+        color: #58413F;
+        font-family: "Instrument Sans", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+
+        &.active-dinein {
+          background-color: #FEC24A;
+          border-color: #FEC24A;
+          color: #412D00;
+        }
+
+        &.active-takeaway {
+          background-color: #00464C;
+          border-color: #00464C;
+          color: #FFFFFF;
+        }
+      }
+    }
+
+    .mesa-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #58413F;
+      }
+
+      select {
+        flex: 1;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid #DFBFBC;
+        background-color: #FDF1ED;
+        font-size: 12px;
+        font-weight: 600;
+        color: #1F1B18;
+      }
+    }
+
+    .takeaway-box {
+      background-color: #FDF1ED;
+      border: 1px solid #DFBFBC;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      .takeaway-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #58413F;
+      }
+
+      .takeaway-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .takeaway-chip {
+        padding: 6px 10px;
+        border-radius: 9999px;
+        border: 1px solid #DFBFBC;
+        background-color: #FFFFFF;
+        color: #1F1B18;
+        font-family: "Instrument Sans", sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+
+        &.checked {
+          background-color: #00464C;
+          border-color: #00464C;
+          color: #FFFFFF;
+        }
+      }
+    }
+  }
+
+  .person-tabs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+
+    .person-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+
+      button {
+        padding: 6px 12px;
+        border-radius: 9999px;
+        border: none;
+        background-color: #F7ECE7;
+        color: #58413F;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+
+        &.active {
+          background-color: #7D1017;
+          color: #FFFFFF;
+        }
+      }
+    }
+
+    .split-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid #DFBFBC;
+      background-color: #FFFFFF;
+      color: #1F1B18;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover {
+        background-color: #FDF1ED;
+      }
+    }
+  }
+
+  .order-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+
+  .person-group {
+    background-color: #FDF1ED;
+    border: 1px solid #DFBFBC;
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .person-group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #DFBFBC;
+      font-size: 12px;
+      font-weight: 600;
+
+      .subtotal {
+        font-family: "Source Code Pro", monospace;
+        color: #58413F;
+      }
+    }
+
+    .empty-msg {
+      margin: 4px 0;
+      font-size: 14px;
+      color: #8B716F;
+    }
+
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+
+      .item-info {
+        display: flex;
+        flex-direction: column;
+
+        .item-name {
+          font-family: "Afacad Flux", sans-serif;
+          font-size: 16px;
+          font-weight: 600;
+        }
+
+        .item-detail {
+          font-size: 13px;
+          color: #58413F;
+        }
+      }
+
+      .item-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .qty-btn {
+          width: 28px;
+          height: 28px;
+          border-radius: 9999px;
+          border: 1px solid #DFBFBC;
+          background-color: #FFFFFF;
+          cursor: pointer;
+
+          &:hover {
+            background-color: #F7ECE7;
+          }
+        }
+
+        .qty-val {
+          font-family: "Source Code Pro", monospace;
+          font-size: 14px;
+          font-weight: 600;
+          width: 24px;
+          text-align: center;
+        }
+
+        .line-price {
+          font-family: "Source Code Pro", monospace;
+          font-size: 14px;
+          font-weight: 600;
+          width: 64px;
+          text-align: right;
+        }
+      }
+    }
+  }
+
+  .comanda-footer {
+    padding-top: 16px;
+    border-top: 1px solid #DFBFBC;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+
+      span:first-child {
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 16px;
+        font-weight: 600;
+        color: #58413F;
+      }
+
+      .total-amount {
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 36px;
+        font-weight: 700;
+      }
+    }
+
+    .status-banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      &.success {
+        background-color: #D8F0DF;
+        color: #143D22;
+      }
+
+      &.error {
+        background-color: #FFDAD6;
+        color: #93000A;
+      }
+    }
+
+    .send-btn {
+      width: 100%;
+      padding: 14px 24px;
+      border-radius: 10px;
+      border: none;
+      background-color: #7D1017;
+      color: #FFFFFF;
+      font-family: "Instrument Sans", sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+
+      &:hover {
+        background-color: #9E2A2B;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+  }
+}
+
+@media (max-width: 960px) {
+  .pos-main {
+    flex-direction: column;
+  }
+
+  .keypad-panel,
+  .comanda-panel {
+    width: 100%;
+  }
+}

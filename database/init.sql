@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `ordenes` (
   `idUsuario` int(11) DEFAULT NULL,
   `tipo_servicio` enum('Comedor', 'ParaLlevar') NOT NULL DEFAULT 'Comedor',
   `numero_ticket` int(11) DEFAULT NULL,
+  `complementos_llevar` varchar(255) DEFAULT NULL,
   `estado` enum('Pendiente', 'Servido', 'Pagado', 'Cancelado') NOT NULL DEFAULT 'Pendiente',
   `prioridad` int(11) DEFAULT 0,
   `fecha_creacion` datetime DEFAULT CURRENT_TIMESTAMP,
@@ -141,7 +142,8 @@ INSERT IGNORE INTO `inventario` (`idProd`, `nombre`, `categoria`, `precio`, `sto
 (26, 'Jamaica medioL', 'Bebida', 35.00, 50, 1, 1),
 (27, 'Mango medioL', 'Bebida', 35.00, 50, 1, 1),
 (28, 'Horchata medioL', 'Bebida', 35.00, 30, 1, 1),
-(29, 'Queso', 'Extra', 15.00, 0, 0, 1);
+(29, 'Queso', 'Extra', 15.00, 0, 0, 1),
+(30, 'Carne Hamburguesa', 'Extra', 25.00, 0, 0, 1);
 
 -- Órdenes activas (ejemplo: Comedor y Para Llevar)
 INSERT IGNORE INTO `ordenes` (`idOrden`, `idMesa`, `idUsuario`, `tipo_servicio`, `numero_ticket`, `estado`) VALUES

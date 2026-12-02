@@ -1,5 +1,5 @@
 import { HttpError } from '../errors/http.error';
-import { EstadoOrden, EstadoPedidoItem, TipoServicio } from '../models/orden.model';
+import { TipoServicio } from '../models/orden.model';
 
 export interface ItemPedidoDTO {
     idProd: number;
@@ -17,13 +17,14 @@ export interface CrearOrdenDTO {
     tipo_servicio: TipoServicio;
     idMesa?: number | null;
     numero_ticket?: number | null;
+    complementos_llevar?: string | null;
     prioridad?: number;
     personas: PersonaOrdenDTO[];
 }
 
 export class OrdenesValidator {
     static validateCrear(body: any): CrearOrdenDTO {
-        const { tipo_servicio, idMesa, numero_ticket, personas } = body || {};
+        const { tipo_servicio, idMesa, numero_ticket, complementos_llevar, personas } = body || {};
 
         if (!tipo_servicio || !['Comedor', 'ParaLlevar'].includes(tipo_servicio)) {
             throw new HttpError(400, 'tipo_servicio debe ser Comedor o ParaLlevar');
@@ -44,32 +45,44 @@ export class OrdenesValidator {
             const pedidosValidados: ItemPedidoDTO[] = p.pedidos.map((it: any) => {
                 const idProd = Number(it?.idProd);
                 const cantidad = Number(it?.cantidad);
-                if (isNaN(idProd) || idProd <= 0) {
+                if (!Number.isInteger(idProd) || idProd <= 0) {
                     throw new HttpError(400, 'idProd no válido');
                 }
-                if (isNaN(cantidad) || cantidad <= 0) {
-                    throw new HttpError(400, 'cantidad debe ser mayor a 0');
+                if (!Number.isInteger(cantidad) || cantidad <= 0 || cantidad > 100) {
+                    throw new HttpError(400, 'cantidad debe ser un entero entre 1 y 100');
                 }
+
+                const variante = it.variante_carne ? String(it.variante_carne).trim().slice(0, 50) : undefined;
+                const notas = it.notas_extras ? String(it.notas_extras).trim().slice(0, 255) : undefined;
+
                 return {
                     idProd,
                     cantidad,
-                    variante_carne: it.variante_carne ? String(it.variante_carne).trim() : undefined,
-                    notas_extras: it.notas_extras ? String(it.notas_extras).trim() : undefined
+                    variante_carne: variante,
+                    notas_extras: notas,
                 };
             });
 
+            const nombreLimpio = p.nombre ? String(p.nombre).trim().slice(0, 50) : `Persona ${idx + 1}`;
+
             return {
-                nombre: p.nombre ? String(p.nombre).trim() : `Persona ${idx + 1}`,
-                pedidos: pedidosValidados
+                nombre: nombreLimpio,
+                pedidos: pedidosValidados,
             };
         });
+
+        const complementosLimpios =
+            tipo_servicio === 'ParaLlevar' && complementos_llevar
+                ? String(complementos_llevar).trim().slice(0, 255)
+                : null;
 
         return {
             tipo_servicio,
             idMesa: tipo_servicio === 'Comedor' ? Number(idMesa) : null,
             numero_ticket: numero_ticket ? Number(numero_ticket) : null,
+            complementos_llevar: complementosLimpios || null,
             prioridad: body.prioridad ? Number(body.prioridad) : 0,
-            personas: personasValidadas
+            personas: personasValidadas,
         };
     }
 }

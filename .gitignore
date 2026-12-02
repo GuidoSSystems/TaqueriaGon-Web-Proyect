@@ -1,3 +1,7 @@
 node_modules/
 .env
 dist/
+*.tsbuildinfo
+.vite-temp/
+.DS_Store
+Thumbs.db
