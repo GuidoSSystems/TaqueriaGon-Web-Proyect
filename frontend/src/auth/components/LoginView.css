@@ -1,0 +1,149 @@
+.login-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: #FFF8F6;
+}
+
+.login-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DFBFBC;
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 28px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+
+  .login-logo {
+    margin-bottom: 12px;
+
+    img {
+      width: 84px;
+      height: 84px;
+      object-fit: cover;
+      border-radius: 16px;
+      border: 1px solid #DFBFBC;
+    }
+  }
+
+  h1 {
+    margin: 0;
+    font-family: "Afacad Flux", sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: #7D1017;
+  }
+
+  .login-subtitle {
+    margin: 4px 0 24px 0;
+    color: #58413F;
+    font-size: 14px;
+  }
+
+  form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .field {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1F1B18;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #DFBFBC;
+      border-radius: 10px;
+      background-color: #FDF1ED;
+      font-family: "Instrument Sans", sans-serif;
+      font-size: 15px;
+      color: #1F1B18;
+      outline: none;
+
+      &:focus {
+        border-color: #7D1017;
+        background-color: #FFFFFF;
+      }
+
+      &.invalid {
+        border-color: #BA1A1A;
+      }
+    }
+
+    .password-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+
+      input {
+        padding-right: 44px;
+      }
+
+      button {
+        position: absolute;
+        right: 8px;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: #58413F;
+        padding: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    .field-error {
+      color: #BA1A1A;
+      font-size: 12px;
+      min-height: 16px;
+    }
+  }
+
+  .form-error {
+    background-color: #FFDAD6;
+    color: #93000A;
+    border: 1px solid #DFBFBC;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .login-submit-btn {
+    width: 100%;
+    padding: 13px;
+    background-color: #7D1017;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    font-family: "Instrument Sans", sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background-color: #9E2A2B;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}

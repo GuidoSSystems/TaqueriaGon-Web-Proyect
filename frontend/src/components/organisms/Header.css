@@ -1,0 +1,120 @@
+.pos-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #DFBFBC;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    overflow-x: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid #DFBFBC;
+    }
+
+    .brand-name {
+      font-family: "Afacad Flux", sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      color: #1F1B18;
+      margin: 0;
+    }
+  }
+
+  nav {
+    ul {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 10px;
+      background-color: transparent;
+      color: #58413F;
+      font-family: "Instrument Sans", sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+
+      &:hover {
+        background-color: #FDF1ED;
+        color: #1F1B18;
+      }
+
+      &.active {
+        background-color: #7D1017;
+        color: #FFFFFF;
+      }
+    }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background-color: #FDF1ED;
+      border: 1px solid #DFBFBC;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1F1B18;
+
+      span.material-symbols-outlined {
+        font-size: 16px;
+        color: #7D1017;
+      }
+    }
+
+    .logout-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      border: 1px solid #DFBFBC;
+      background-color: #FFFFFF;
+      color: #58413F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+
+      &:hover {
+        color: #7D1017;
+        border-color: #7D1017;
+      }
+    }
+  }
+}

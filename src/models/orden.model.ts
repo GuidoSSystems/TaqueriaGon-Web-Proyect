@@ -29,6 +29,7 @@ export interface Orden {
     idUsuario?: number | null;
     tipo_servicio: TipoServicio;
     numero_ticket?: number | null;
+    complementos_llevar?: string | null;
     estado: EstadoOrden;
     prioridad: number;
     fecha_creacion: Date | string;

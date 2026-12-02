@@ -20,6 +20,17 @@ services:
       basededatos:
         condition: service_healthy
 
+  # react + vite frontend configuration
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
   # data base configuration
   basededatos:
     image: mysql:8.0
@@ -37,6 +48,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # phpMyAdmin web viewer
+  phpmyadmin:
+    image: phpmyadmin:latest
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      - PMA_HOST=basededatos
+      - PMA_PORT=3306
+    depends_on:
+      basededatos:
+        condition: service_healthy
 
 volumes:
   db_data:
