@@ -26,6 +26,25 @@ function detectKind(prod: ProductoInventario): ProductKind {
   return 'antojito';
 }
 
+const PRODUCT_ORDER = [
+  'tacos',
+  'tortas',
+  'quesadillas',
+  'burros',
+  'volcanes',
+  'hotdogs',
+  'hot dogs',
+  'hamburguesa',
+];
+
+const MEAT_ORDER = ['pastor', 'bisteck', 'bistec', 'birria', 'lechon', 'lechón', 'chorizo'];
+
+function sortByPriority(name: string, orderList: string[]): number {
+  const lower = name.toLowerCase();
+  const idx = orderList.findIndex((item) => lower.includes(item));
+  return idx === -1 ? orderList.length : idx;
+}
+
 function buildProductOptions(inventario: ProductoInventario[]): PosProductOption[] {
   const disponibles = inventario.filter((p) => p.disponible === 1);
 
@@ -36,7 +55,8 @@ function buildProductOptions(inventario: ProductoInventario[]): PosProductOption
       label: p.nombre,
       price: Number(p.precio),
       kind: detectKind(p),
-    }));
+    }))
+    .sort((a, b) => sortByPriority(a.label, PRODUCT_ORDER) - sortByPriority(b.label, PRODUCT_ORDER));
 
   const bebidas = disponibles.filter((p) => p.categoria.toLowerCase() === 'bebida');
 
@@ -124,7 +144,11 @@ function getAutoSalsasForMeat(varianteCarne?: string): string[] {
   return salsas;
 }
 
-export const PosView = () => {
+interface PosViewProps {
+  initialMesaId?: number | null;
+}
+
+export const PosView = ({ initialMesaId = null }: PosViewProps) => {
   const [products, setProducts] = useState<PosProductOption[]>([]);
   const [meats, setMeats] = useState<string[]>([]);
   const [dbExtras, setDbExtras] = useState<DbExtraOption[]>([]);
@@ -142,7 +166,7 @@ export const PosView = () => {
   const [extraBurgerQty, setExtraBurgerQty] = useState<number>(0);
 
   const [tipoServicio, setTipoServicio] = useState<TipoServicio>('Comedor');
-  const [selectedMesaId, setSelectedMesaId] = useState<number>(1);
+  const [selectedMesaId, setSelectedMesaId] = useState<number>(initialMesaId ?? 1);
   const [takeawayOptions, setTakeawayOptions] = useState<string[]>([]);
   const [manualRemovedOptions, setManualRemovedOptions] = useState<string[]>([]);
 
@@ -160,8 +184,12 @@ export const PosView = () => {
     const mesasData = await getMesas();
     if (mesasData && mesasData.length > 0) {
       setMesas(mesasData);
-      const primeraLibre = mesasData.find((m) => m.estado === 'Libre');
-      setSelectedMesaId(primeraLibre ? primeraLibre.idMesa : mesasData[0].idMesa);
+      if (initialMesaId) {
+        setSelectedMesaId(initialMesaId);
+      } else {
+        const primeraLibre = mesasData.find((m) => m.estado === 'Libre');
+        setSelectedMesaId(primeraLibre ? primeraLibre.idMesa : mesasData[0].idMesa);
+      }
     }
   };
 
@@ -173,7 +201,8 @@ export const PosView = () => {
 
         const dbMeats = prodsData
           .filter((p) => p.disponible === 1 && p.categoria.toLowerCase() === 'carne')
-          .map((p) => p.nombre);
+          .map((p) => p.nombre)
+          .sort((a, b) => sortByPriority(a, MEAT_ORDER) - sortByPriority(b, MEAT_ORDER));
         setMeats(dbMeats);
 
         const extrasFromDb = prodsData
@@ -260,7 +289,14 @@ export const PosView = () => {
 
   const handleSelectProduct = (prod: PosProductOption) => {
     setSelectedProduct(prod);
-    setMeat1(prod.kind === 'hamburguesa' ? 'Res (Normal)' : '');
+    if (prod.kind === 'hamburguesa') {
+      setMeat1('Res (Normal)');
+    } else if (prod.kind === 'antojito') {
+      const defaultPastor = meats.find((m) => m.toLowerCase().includes('pastor')) || meats[0] || '';
+      setMeat1(defaultPastor);
+    } else {
+      setMeat1('');
+    }
     setMeat2('');
     setSelectedDrink(prod.kind === 'bebida' && prod.drinkFlavors ? prod.drinkFlavors[0] : null);
     setMixMode(false);
@@ -380,11 +416,20 @@ export const PosView = () => {
 
     if (step === 'qty') {
       if (!qty) setQty('1');
+      if (!selectedProduct && products.length > 0) {
+        const defaultTacos =
+          products.find((p) => p.label.toLowerCase().includes('tacos')) || products[0];
+        handleSelectProduct(defaultTacos);
+      }
       setStep('product');
     } else if (step === 'product') {
       const chosen = selectedProduct || products[0];
       if (!selectedProduct && chosen) {
         handleSelectProduct(chosen);
+      }
+      if (chosen?.kind === 'antojito' && !meat1) {
+        const defaultPastor = meats.find((m) => m.toLowerCase().includes('pastor')) || meats[0] || '';
+        setMeat1(defaultPastor);
       }
       if (chosen?.kind === 'hotdog') {
         setStep('extras');

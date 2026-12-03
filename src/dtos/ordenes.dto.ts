@@ -23,10 +23,18 @@ export interface CrearOrdenDTO {
 }
 
 export class OrdenesValidator {
-    static validateCrear(body: any): CrearOrdenDTO {
-        const { tipo_servicio, idMesa, numero_ticket, complementos_llevar, personas } = body || {};
+    static validateCrear(body: unknown): CrearOrdenDTO {
+        if (!body || typeof body !== 'object') {
+            throw new HttpError(400, 'El cuerpo de la petición debe ser un objeto válido');
+        }
 
-        if (!tipo_servicio || !['Comedor', 'ParaLlevar'].includes(tipo_servicio)) {
+        const { tipo_servicio, idMesa, numero_ticket, complementos_llevar, prioridad, personas } =
+            body as Record<string, unknown>;
+
+        if (
+            typeof tipo_servicio !== 'string' ||
+            !['Comedor', 'ParaLlevar'].includes(tipo_servicio)
+        ) {
             throw new HttpError(400, 'tipo_servicio debe ser Comedor o ParaLlevar');
         }
 
@@ -39,12 +47,20 @@ export class OrdenesValidator {
         }
 
         const personasValidadas: PersonaOrdenDTO[] = personas.map((p, idx) => {
-            if (!Array.isArray(p?.pedidos) || p.pedidos.length === 0) {
+            if (!p || typeof p !== 'object') {
+                throw new HttpError(400, `La persona ${idx + 1} no tiene un formato válido`);
+            }
+            const personaObj = p as Record<string, unknown>;
+            if (!Array.isArray(personaObj.pedidos) || personaObj.pedidos.length === 0) {
                 throw new HttpError(400, `La persona ${idx + 1} debe contener al menos un producto pedido`);
             }
-            const pedidosValidados: ItemPedidoDTO[] = p.pedidos.map((it: any) => {
-                const idProd = Number(it?.idProd);
-                const cantidad = Number(it?.cantidad);
+            const pedidosValidados: ItemPedidoDTO[] = personaObj.pedidos.map((it: unknown) => {
+                if (!it || typeof it !== 'object') {
+                    throw new HttpError(400, 'Cada pedido debe ser un objeto válido');
+                }
+                const itemObj = it as Record<string, unknown>;
+                const idProd = Number(itemObj.idProd);
+                const cantidad = Number(itemObj.cantidad);
                 if (!Number.isInteger(idProd) || idProd <= 0) {
                     throw new HttpError(400, 'idProd no válido');
                 }
@@ -52,8 +68,14 @@ export class OrdenesValidator {
                     throw new HttpError(400, 'cantidad debe ser un entero entre 1 y 100');
                 }
 
-                const variante = it.variante_carne ? String(it.variante_carne).trim().slice(0, 50) : undefined;
-                const notas = it.notas_extras ? String(it.notas_extras).trim().slice(0, 255) : undefined;
+                const variante =
+                    typeof itemObj.variante_carne === 'string' && itemObj.variante_carne.trim()
+                        ? itemObj.variante_carne.trim().slice(0, 50)
+                        : undefined;
+                const notas =
+                    typeof itemObj.notas_extras === 'string' && itemObj.notas_extras.trim()
+                        ? itemObj.notas_extras.trim().slice(0, 255)
+                        : undefined;
 
                 return {
                     idProd,
@@ -63,7 +85,10 @@ export class OrdenesValidator {
                 };
             });
 
-            const nombreLimpio = p.nombre ? String(p.nombre).trim().slice(0, 50) : `Persona ${idx + 1}`;
+            const nombreLimpio =
+                typeof personaObj.nombre === 'string' && personaObj.nombre.trim()
+                    ? personaObj.nombre.trim().slice(0, 50)
+                    : `Persona ${idx + 1}`;
 
             return {
                 nombre: nombreLimpio,
@@ -72,16 +97,16 @@ export class OrdenesValidator {
         });
 
         const complementosLimpios =
-            tipo_servicio === 'ParaLlevar' && complementos_llevar
-                ? String(complementos_llevar).trim().slice(0, 255)
+            tipo_servicio === 'ParaLlevar' && typeof complementos_llevar === 'string' && complementos_llevar.trim()
+                ? complementos_llevar.trim().slice(0, 255)
                 : null;
 
         return {
-            tipo_servicio,
+            tipo_servicio: tipo_servicio as TipoServicio,
             idMesa: tipo_servicio === 'Comedor' ? Number(idMesa) : null,
             numero_ticket: numero_ticket ? Number(numero_ticket) : null,
-            complementos_llevar: complementosLimpios || null,
-            prioridad: body.prioridad ? Number(body.prioridad) : 0,
+            complementos_llevar: complementosLimpios,
+            prioridad: prioridad ? Number(prioridad) : 0,
             personas: personasValidadas,
         };
     }
