@@ -182,4 +182,258 @@ export class OrdenesService {
             connection.release();
         }
     }
+
+    static async getActivas() {
+        const [ordenesRows] = await pool.execute<RowDataPacket[]>(
+            `SELECT o.idOrden, o.idMesa, m.numero_mesa, o.idUsuario, o.tipo_servicio,
+                    o.numero_ticket, o.complementos_llevar, o.estado, o.prioridad, o.fecha_creacion
+             FROM ordenes o
+             LEFT JOIN mesas m ON m.idMesa = o.idMesa
+             WHERE o.estado IN ('Pendiente', 'Servido')
+             ORDER BY o.fecha_creacion ASC, o.idOrden ASC`
+        );
+
+        if (ordenesRows.length === 0) return [];
+
+        const ordenIds = ordenesRows.map((o) => o.idOrden);
+        const placeholders = ordenIds.map(() => '?').join(',');
+
+        const [personasRows] = await pool.execute<RowDataPacket[]>(
+            `SELECT idPersona, idOrden, nombre, estado
+             FROM personas
+             WHERE idOrden IN (${placeholders})
+             ORDER BY idPersona ASC`,
+            ordenIds
+        );
+
+        let pedidosRows: RowDataPacket[] = [];
+        if (personasRows.length > 0) {
+            const personaIds = personasRows.map((p) => p.idPersona);
+            const pedPlaceholders = personaIds.map(() => '?').join(',');
+            const [rows] = await pool.execute<RowDataPacket[]>(
+                `SELECT idPedido, idPersona, idProd, cantidad, producto, variante_carne, notas_extras, precio, estado
+                 FROM pedidos
+                 WHERE idPersona IN (${pedPlaceholders})
+                 ORDER BY idPedido ASC`,
+                personaIds
+            );
+            pedidosRows = rows;
+        }
+
+        return ordenesRows.map((orden) => {
+            const personas = personasRows
+                .filter((p) => p.idOrden === orden.idOrden)
+                .map((p) => ({
+                    ...p,
+                    pedidos: pedidosRows.filter((ped) => ped.idPersona === p.idPersona),
+                }));
+
+            const total = personas.reduce(
+                (acc, p) =>
+                    acc +
+                    p.pedidos.reduce((sum: number, ped: RowDataPacket) => sum + Number(ped.precio), 0),
+                0
+            );
+
+            return {
+                ...orden,
+                total,
+                personas,
+            };
+        });
+    }
+
+    static async cobrar(
+        idOrden: number,
+        nombreUsuario?: string,
+        modo: 'todo' | 'solo_terminados' = 'todo'
+    ) {
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            let idUsuario: number | null = null;
+            if (nombreUsuario) {
+                const [uRows] = await connection.execute<UsuarioIdRow[]>(
+                    'SELECT idUsuario FROM usuarios WHERE usuario = ?',
+                    [nombreUsuario]
+                );
+                if (uRows.length > 0) {
+                    idUsuario = uRows[0].idUsuario;
+                }
+            }
+
+            const [ordenRows] = await connection.execute<RowDataPacket[]>(
+                `SELECT o.idOrden, o.idMesa, m.numero_mesa, o.tipo_servicio, o.numero_ticket,
+                        o.complementos_llevar, o.estado, o.fecha_creacion
+                 FROM ordenes o
+                 LEFT JOIN mesas m ON m.idMesa = o.idMesa
+                 WHERE o.idOrden = ? FOR UPDATE`,
+                [idOrden]
+            );
+
+            if (ordenRows.length === 0) {
+                throw new HttpError(404, 'Orden no encontrada');
+            }
+
+            const orden = ordenRows[0];
+            if (orden.estado === 'Pagado' || orden.estado === 'Cancelado') {
+                throw new HttpError(400, `La orden ya se encuentra en estado ${orden.estado}`);
+            }
+
+            const [personasRows] = await connection.execute<RowDataPacket[]>(
+                'SELECT idPersona, nombre, estado FROM personas WHERE idOrden = ? ORDER BY idPersona ASC',
+                [idOrden]
+            );
+
+            let pedidosRows: RowDataPacket[] = [];
+            if (personasRows.length > 0) {
+                const personaIds = personasRows.map((p) => p.idPersona);
+                const placeholders = personaIds.map(() => '?').join(',');
+                const [rows] = await connection.execute<RowDataPacket[]>(
+                    `SELECT idPedido, idPersona, idProd, cantidad, producto, variante_carne, notas_extras, precio, estado
+                     FROM pedidos
+                     WHERE idPersona IN (${placeholders})
+                     ORDER BY idPedido ASC`,
+                    personaIds
+                );
+                pedidosRows = rows;
+            }
+
+            const pedidosParaCobrar =
+                modo === 'solo_terminados'
+                    ? pedidosRows.filter((ped) => ped.estado === 'Terminado')
+                    : pedidosRows;
+
+            // Si pidió cobrar solo terminados pero cocina no ha despachado ninguno:
+            // se cancela la orden y se libera la mesa sin cobrar ni imprimir ticket.
+            if (modo === 'solo_terminados' && pedidosParaCobrar.length === 0) {
+                await connection.execute('UPDATE ordenes SET estado = ? WHERE idOrden = ?', [
+                    'Cancelado',
+                    idOrden,
+                ]);
+                if (orden.tipo_servicio === 'Comedor' && orden.idMesa) {
+                    await connection.execute('UPDATE mesas SET estado = ? WHERE idMesa = ?', [
+                        'Libre',
+                        orden.idMesa,
+                    ]);
+                }
+                await connection.commit();
+                return {
+                    ...orden,
+                    estado: 'Cancelado',
+                    cancelledWithoutCharge: true,
+                    total: 0,
+                    personas: [],
+                };
+            }
+
+            if (modo === 'solo_terminados' && personasRows.length > 0) {
+                const personaIds = personasRows.map((p) => p.idPersona);
+                const placeholders = personaIds.map(() => '?').join(',');
+                await connection.execute(
+                    `DELETE FROM pedidos WHERE idPersona IN (${placeholders}) AND estado <> 'Terminado'`,
+                    personaIds
+                );
+            } else if (modo === 'todo' && personasRows.length > 0) {
+                const personaIds = personasRows.map((p) => p.idPersona);
+                const placeholders = personaIds.map(() => '?').join(',');
+                await connection.execute(
+                    `UPDATE pedidos SET estado = 'Terminado' WHERE idPersona IN (${placeholders})`,
+                    personaIds
+                );
+            }
+
+            const personas = personasRows
+                .map((p) => ({
+                    ...p,
+                    pedidos: pedidosParaCobrar.filter((ped) => ped.idPersona === p.idPersona),
+                }))
+                .filter((p) => p.pedidos.length > 0);
+
+            const total = pedidosParaCobrar.reduce((sum, ped) => sum + Number(ped.precio), 0);
+
+            await connection.execute('UPDATE ordenes SET estado = ? WHERE idOrden = ?', [
+                'Pagado',
+                idOrden,
+            ]);
+
+            if (orden.tipo_servicio === 'Comedor' && orden.idMesa) {
+                await connection.execute('UPDATE mesas SET estado = ? WHERE idMesa = ?', [
+                    'Libre',
+                    orden.idMesa,
+                ]);
+            }
+
+            const categoria =
+                orden.tipo_servicio === 'Comedor' ? 'Venta Comedor' : 'Venta Para Llevar';
+            const detalle =
+                orden.tipo_servicio === 'Comedor'
+                    ? `Cobro comanda Mesa ${orden.numero_mesa ?? orden.idMesa}`
+                    : `Cobro Ficha #${orden.numero_ticket ?? idOrden}`;
+
+            await connection.execute(
+                'INSERT INTO finanzas (idOrden, idUsuario, tipo, categoria, monto, detalle) VALUES (?, ?, ?, ?, ?, ?)',
+                [idOrden, idUsuario, 'INGRESO', categoria, total, detalle]
+            );
+
+            await connection.commit();
+
+            return {
+                ...orden,
+                estado: 'Pagado',
+                cancelledWithoutCharge: false,
+                total,
+                personas,
+            };
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
+    }
+
+    static async cancelar(idOrden: number) {
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            const [ordenRows] = await connection.execute<RowDataPacket[]>(
+                'SELECT idOrden, idMesa, tipo_servicio, estado FROM ordenes WHERE idOrden = ? FOR UPDATE',
+                [idOrden]
+            );
+
+            if (ordenRows.length === 0) {
+                throw new HttpError(404, 'Orden no encontrada');
+            }
+
+            const orden = ordenRows[0];
+            if (orden.estado === 'Pagado' || orden.estado === 'Cancelado') {
+                throw new HttpError(400, `La orden ya se encuentra en estado ${orden.estado}`);
+            }
+
+            await connection.execute('UPDATE ordenes SET estado = ? WHERE idOrden = ?', [
+                'Cancelado',
+                idOrden,
+            ]);
+
+            if (orden.tipo_servicio === 'Comedor' && orden.idMesa) {
+                await connection.execute('UPDATE mesas SET estado = ? WHERE idMesa = ?', [
+                    'Libre',
+                    orden.idMesa,
+                ]);
+            }
+
+            await connection.commit();
+            return { idOrden, estado: 'Cancelado' };
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
+    }
 }

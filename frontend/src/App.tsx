@@ -4,6 +4,7 @@ import { LoginView } from './auth/components/LoginView';
 import { getMeRequest, logoutRequest } from './auth/services/auth.service';
 import type { AuthUser } from './auth/types/Auth';
 import { Header } from './components/organisms/Header';
+import { MesasView } from './mesas/components/MesasView';
 import { PosView } from './pos/components/PosView';
 import type { NavTab } from './pos/types/Pos';
 
@@ -11,6 +12,7 @@ export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<NavTab>('pos');
+  const [preselectedMesaId, setPreselectedMesaId] = useState<number | null>(null);
 
   useEffect(() => {
     const verifySession = async () => {
@@ -48,6 +50,7 @@ export function App() {
     localStorage.removeItem('rol');
     setUser(null);
     setActiveTab('pos');
+    setPreselectedMesaId(null);
   };
 
   if (checkingAuth) {
@@ -69,15 +72,27 @@ export function App() {
     <div className="app-shell">
       <Header
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          if (tab !== 'pos') setPreselectedMesaId(null);
+          setActiveTab(tab);
+        }}
         userLabel={`${user.usuario} · ${user.rol}`}
         rol={user.rol}
         onLogout={handleLogout}
       />
 
-      {activeTab === 'pos' ? (
-        <PosView />
-      ) : (
+      {activeTab === 'pos' && <PosView initialMesaId={preselectedMesaId} />}
+
+      {activeTab === 'mesas' && (
+        <MesasView
+          onGoToPosWithMesa={(idMesa) => {
+            setPreselectedMesaId(idMesa);
+            setActiveTab('pos');
+          }}
+        />
+      )}
+
+      {activeTab !== 'pos' && activeTab !== 'mesas' && (
         <main className="placeholder-main">
           <div className="placeholder-card">
             <h1>Vista de {activeTab}</h1>
