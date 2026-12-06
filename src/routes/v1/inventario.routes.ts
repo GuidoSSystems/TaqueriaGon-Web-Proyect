@@ -15,6 +15,7 @@ export class InventarioRoutes {
         router.put('/:id', verifyToken, requireRole('Administrador'), InventarioController.update);
         router.patch('/:id/stock', verifyToken, requireRole('Administrador'), InventarioController.ajustarStock);
         router.patch('/:id/disponible', verifyToken, requireRole('Administrador'), InventarioController.toggleDisponible);
+        router.delete('/:id', verifyToken, requireRole('Administrador'), InventarioController.delete);
 
         return router;
     }

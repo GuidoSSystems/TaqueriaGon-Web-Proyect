@@ -1,5 +1,5 @@
 import { HttpError } from '../errors/http.error';
-import { CategoriaProducto } from '../models/inventario.model';
+import { CATEGORIAS_PRODUCTO, CategoriaProducto } from '../models/inventario.model';
 
 export interface CrearProductoDTO {
     nombre: string;
@@ -26,105 +26,190 @@ export interface AjustarStockDTO {
     accion: 'sumar' | 'restar' | 'fijar';
 }
 
-export class InventarioValidator {
-    static validateCrear(body: any): CrearProductoDTO {
-        const { nombre, categoria, precio } = body || {};
+const MAX_PRECIO = 999999.99;
+const MAX_STOCK = 100000;
+const MAX_TIEMPO_MIN = 1440;
 
-        if (!nombre || typeof nombre !== 'string' || !nombre.trim()) {
-            throw new HttpError(400, 'El nombre del producto es obligatorio');
+function parseFlag(value: unknown, fieldName: string): number {
+    if (value === true || value === 1) return 1;
+    if (value === false || value === 0) return 0;
+    throw new HttpError(400, `${fieldName} debe ser 0, 1 o booleano`);
+}
+
+function validateNombre(raw: unknown, emptyMsg: string): string {
+    if (typeof raw !== 'string' || !raw.trim()) {
+        throw new HttpError(400, emptyMsg);
+    }
+    const limpio = raw.trim();
+    if (limpio.length > 100) {
+        throw new HttpError(400, 'El nombre del producto no puede exceder 100 caracteres');
+    }
+    if (/[<>]/.test(limpio)) {
+        throw new HttpError(400, 'El nombre del producto contiene caracteres no permitidos');
+    }
+    return limpio;
+}
+
+export class InventarioValidator {
+    static validateCrear(body: unknown): CrearProductoDTO {
+        if (!body || typeof body !== 'object') {
+            throw new HttpError(400, 'El cuerpo de la petición debe ser un objeto válido');
         }
-        if (!categoria || typeof categoria !== 'string' || !categoria.trim()) {
+
+        const obj = body as Record<string, unknown>;
+        const { nombre, categoria, precio } = obj;
+
+        const nombreLimpio = validateNombre(nombre, 'El nombre del producto es obligatorio');
+
+        if (typeof categoria !== 'string' || !categoria.trim()) {
             throw new HttpError(400, 'La categoría es obligatoria');
+        }
+        const categoriaLimpia = categoria.trim() as CategoriaProducto;
+        if (!CATEGORIAS_PRODUCTO.includes(categoriaLimpia)) {
+            throw new HttpError(
+                400,
+                `Categoría inválida. Opciones: ${CATEGORIAS_PRODUCTO.join(', ')}`
+            );
         }
 
         const precioNum = Number(precio);
-        if (isNaN(precioNum) || precioNum < 0) {
-            throw new HttpError(400, 'El precio debe ser un número igual o mayor a cero');
+        if (
+            precio === undefined ||
+            precio === '' ||
+            !Number.isFinite(precioNum) ||
+            precioNum < 0 ||
+            precioNum > MAX_PRECIO
+        ) {
+            throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
         }
 
-        const stock = body.stock !== undefined ? Number(body.stock) : 0;
-        if (isNaN(stock) || stock < 0) {
-            throw new HttpError(400, 'El stock inicial no puede ser negativo');
+        let stock = 0;
+        if (obj.stock !== undefined) {
+            const stockNum = Number(obj.stock);
+            if (!Number.isInteger(stockNum) || stockNum < 0 || stockNum > MAX_STOCK) {
+                throw new HttpError(400, `El stock inicial debe ser un entero entre 0 y ${MAX_STOCK}`);
+            }
+            stock = stockNum;
+        }
+
+        const controla_stock =
+            obj.controla_stock !== undefined ? parseFlag(obj.controla_stock, 'controla_stock') : 0;
+
+        const disponible =
+            obj.disponible !== undefined ? parseFlag(obj.disponible, 'disponible') : 1;
+
+        let tiempo_estimado_min = 5;
+        if (obj.tiempo_estimado_min !== undefined) {
+            const t = Number(obj.tiempo_estimado_min);
+            if (!Number.isInteger(t) || t < 0 || t > MAX_TIEMPO_MIN) {
+                throw new HttpError(
+                    400,
+                    `El tiempo estimado debe ser un entero entre 0 y ${MAX_TIEMPO_MIN}`
+                );
+            }
+            tiempo_estimado_min = t;
         }
 
         return {
-            nombre: nombre.trim(),
-            categoria: categoria.trim(),
+            nombre: nombreLimpio,
+            categoria: categoriaLimpia,
             precio: precioNum,
             stock,
-            controla_stock: body.controla_stock ? 1 : 0,
-            disponible: body.disponible !== undefined ? (body.disponible ? 1 : 0) : 1,
-            tiempo_estimado_min: body.tiempo_estimado_min ? Math.max(0, Number(body.tiempo_estimado_min)) : 5
+            controla_stock,
+            disponible,
+            tiempo_estimado_min
         };
     }
 
-    static validateActualizar(body: any): ActualizarProductoDTO {
+    static validateActualizar(body: unknown): ActualizarProductoDTO {
         if (!body || typeof body !== 'object') {
             throw new HttpError(400, 'Datos de actualización requeridos');
         }
 
+        const obj = body as Record<string, unknown>;
         const dto: ActualizarProductoDTO = {};
 
-        if (body.nombre !== undefined) {
-            if (typeof body.nombre !== 'string' || !body.nombre.trim()) {
-                throw new HttpError(400, 'El nombre no puede estar vacío');
-            }
-            dto.nombre = body.nombre.trim();
+        if (obj.nombre !== undefined) {
+            dto.nombre = validateNombre(obj.nombre, 'El nombre no puede estar vacío');
         }
 
-        if (body.categoria !== undefined) {
-            if (typeof body.categoria !== 'string' || !body.categoria.trim()) {
+        if (obj.categoria !== undefined) {
+            if (typeof obj.categoria !== 'string' || !obj.categoria.trim()) {
                 throw new HttpError(400, 'La categoría no puede estar vacía');
             }
-            dto.categoria = body.categoria.trim();
+            const categoriaLimpia = obj.categoria.trim() as CategoriaProducto;
+            if (!CATEGORIAS_PRODUCTO.includes(categoriaLimpia)) {
+                throw new HttpError(
+                    400,
+                    `Categoría inválida. Opciones: ${CATEGORIAS_PRODUCTO.join(', ')}`
+                );
+            }
+            dto.categoria = categoriaLimpia;
         }
 
-        if (body.precio !== undefined) {
-            const precioNum = Number(body.precio);
-            if (isNaN(precioNum) || precioNum < 0) {
-                throw new HttpError(400, 'El precio debe ser un número válido no negativo');
+        if (obj.precio !== undefined) {
+            const precioNum = Number(obj.precio);
+            if (
+                obj.precio === '' ||
+                !Number.isFinite(precioNum) ||
+                precioNum < 0 ||
+                precioNum > MAX_PRECIO
+            ) {
+                throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
             }
             dto.precio = precioNum;
         }
 
-        if (body.stock !== undefined) {
-            const stockNum = Number(body.stock);
-            if (isNaN(stockNum) || stockNum < 0) {
-                throw new HttpError(400, 'El stock no puede ser negativo');
+        if (obj.stock !== undefined) {
+            const stockNum = Number(obj.stock);
+            if (!Number.isInteger(stockNum) || stockNum < 0 || stockNum > MAX_STOCK) {
+                throw new HttpError(400, `El stock debe ser un entero entre 0 y ${MAX_STOCK}`);
             }
             dto.stock = stockNum;
         }
 
-        if (body.controla_stock !== undefined) {
-            dto.controla_stock = body.controla_stock ? 1 : 0;
+        if (obj.controla_stock !== undefined) {
+            dto.controla_stock = parseFlag(obj.controla_stock, 'controla_stock');
         }
 
-        if (body.disponible !== undefined) {
-            dto.disponible = body.disponible ? 1 : 0;
+        if (obj.disponible !== undefined) {
+            dto.disponible = parseFlag(obj.disponible, 'disponible');
         }
 
-        if (body.tiempo_estimado_min !== undefined) {
-            const t = Number(body.tiempo_estimado_min);
-            if (isNaN(t) || t < 0) {
-                throw new HttpError(400, 'Tiempo estimado no válido');
+        if (obj.tiempo_estimado_min !== undefined) {
+            const t = Number(obj.tiempo_estimado_min);
+            if (!Number.isInteger(t) || t < 0 || t > MAX_TIEMPO_MIN) {
+                throw new HttpError(
+                    400,
+                    `El tiempo estimado debe ser un entero entre 0 y ${MAX_TIEMPO_MIN}`
+                );
             }
             dto.tiempo_estimado_min = t;
+        }
+
+        if (Object.keys(dto).length === 0) {
+            throw new HttpError(400, 'Debe proporcionar al menos un campo para actualizar');
         }
 
         return dto;
     }
 
-    static validateAjustarStock(body: any): AjustarStockDTO {
-        const cantidad = Number(body?.cantidad);
-        const accion = body?.accion;
-
-        if (isNaN(cantidad) || cantidad < 0) {
-            throw new HttpError(400, 'La cantidad debe ser un número no negativo');
+    static validateAjustarStock(body: unknown): AjustarStockDTO {
+        if (!body || typeof body !== 'object') {
+            throw new HttpError(400, 'Datos de ajuste de stock requeridos');
         }
-        if (!['sumar', 'restar', 'fijar'].includes(accion)) {
+
+        const obj = body as Record<string, unknown>;
+        const cantidad = Number(obj.cantidad);
+        const accion = obj.accion;
+
+        if (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > MAX_STOCK) {
+            throw new HttpError(400, `La cantidad debe ser un entero entre 0 y ${MAX_STOCK}`);
+        }
+        if (typeof accion !== 'string' || !['sumar', 'restar', 'fijar'].includes(accion)) {
             throw new HttpError(400, 'La acción debe ser sumar, restar o fijar');
         }
 
-        return { cantidad, accion };
+        return { cantidad, accion: accion as 'sumar' | 'restar' | 'fijar' };
     }
 }

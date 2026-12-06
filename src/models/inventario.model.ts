@@ -1,4 +1,12 @@
-export type CategoriaProducto = 'Antojito' | 'Platillo' | 'Snack' | 'Carne' | 'Bebida' | 'Extra' | string;
+export type CategoriaProducto = 'Antojito' | 'Snack' | 'Carne' | 'Bebida' | 'Extra';
+
+export const CATEGORIAS_PRODUCTO: CategoriaProducto[] = [
+    'Antojito',
+    'Snack',
+    'Carne',
+    'Bebida',
+    'Extra'
+];
 
 export interface ProductoInventario {
     idProd: number;
