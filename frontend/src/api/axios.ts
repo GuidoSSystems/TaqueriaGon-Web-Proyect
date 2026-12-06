@@ -1,7 +1,9 @@
 import axios from 'axios';
 
+const apiHost = window.location.hostname || 'localhost';
+
 export const apiClient = axios.create({
-  baseURL: 'http://localhost:3000/api/v1',
+  baseURL: `http://${apiHost}:3000/api/v1`,
   timeout: 3000,
 });
 

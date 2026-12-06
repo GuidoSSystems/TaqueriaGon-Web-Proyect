@@ -7,6 +7,7 @@ import { Header } from './components/organisms/Header';
 import { MesasView } from './mesas/components/MesasView';
 import { PosView } from './pos/components/PosView';
 import type { NavTab } from './pos/types/Pos';
+import { CocinaView } from './cocina/components/CocinaView';
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -92,7 +93,9 @@ export function App() {
         />
       )}
 
-      {activeTab !== 'pos' && activeTab !== 'mesas' && (
+      {activeTab === 'cocina' && <CocinaView />}
+
+      {activeTab !== 'pos' && activeTab !== 'mesas' && activeTab !== 'cocina' && (
         <main className="placeholder-main">
           <div className="placeholder-card">
             <h1>Vista de {activeTab}</h1>
