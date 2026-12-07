@@ -15,3 +15,8 @@ export const liberarPersonaRequest = async (idPersona: number): Promise<LiberarR
   const { data } = await apiClient.post<LiberarResponse>('/cocina/liberar', { idPersona });
   return data;
 };
+
+export const liberarOrdenRequest = async (idOrden: number): Promise<LiberarResponse> => {
+  const { data } = await apiClient.post<LiberarResponse>('/cocina/liberar', { idOrden });
+  return data;
+};

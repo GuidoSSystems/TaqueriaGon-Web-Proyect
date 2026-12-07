@@ -256,5 +256,34 @@ describe('Pruebas de Integración - Módulo Cocina KDS (Issues #27 y #29)', () =
             });
             expect(mockConn.commit).toHaveBeenCalledTimes(1);
         });
+
+        it('debe liberar una orden completa de comedor con idOrden en una sola transacción (200)', async () => {
+            const mockConn = crearMockConnection();
+            mockConn.execute
+                .mockResolvedValueOnce([[{ idOrden: 3, idMesa: 6, tipo_servicio: 'Comedor' }], []])
+                .mockResolvedValueOnce([{ affectedRows: 2 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([[{ pendientes: 0 }], []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(mockConn as any);
+
+            const res = await request(app)
+                .post('/api/v1/cocina/liberar')
+                .set('Authorization', `Bearer ${tokenValido}`)
+                .send({ idOrden: 3 });
+
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                idPedido: null,
+                idPersona: null,
+                idOrden: 3,
+                personaCompletada: true,
+                ordenServida: true,
+                mesaAtendida: true
+            });
+            expect(mockConn.commit).toHaveBeenCalledTimes(1);
+        });
     });
 });

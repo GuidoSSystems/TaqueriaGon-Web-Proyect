@@ -3,15 +3,17 @@ import { HttpError } from '../errors/http.error';
 export interface LiberarCocinaDTO {
     idPedido?: number;
     idPersona?: number;
+    idOrden?: number;
 }
 
 export class CocinaValidator {
     static validateLiberar(body: any): LiberarCocinaDTO {
         const tienePedido = body?.idPedido !== undefined && body?.idPedido !== null;
         const tienePersona = body?.idPersona !== undefined && body?.idPersona !== null;
+        const tieneOrden = body?.idOrden !== undefined && body?.idOrden !== null;
 
-        if (!tienePedido && !tienePersona) {
-            throw new HttpError(400, 'Debes enviar idPedido o idPersona para liberar');
+        if (!tienePedido && !tienePersona && !tieneOrden) {
+            throw new HttpError(400, 'Debes enviar idPedido, idPersona o idOrden para liberar');
         }
 
         const resultado: LiberarCocinaDTO = {};
@@ -30,6 +32,14 @@ export class CocinaValidator {
                 throw new HttpError(400, 'idPersona debe ser un entero positivo');
             }
             resultado.idPersona = idPersona;
+        }
+
+        if (tieneOrden) {
+            const idOrden = Number(body.idOrden);
+            if (!Number.isInteger(idOrden) || idOrden <= 0) {
+                throw new HttpError(400, 'idOrden debe ser un entero positivo');
+            }
+            resultado.idOrden = idOrden;
         }
 
         return resultado;

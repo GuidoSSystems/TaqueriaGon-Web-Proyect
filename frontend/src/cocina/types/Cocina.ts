@@ -5,13 +5,13 @@ export interface PedidoKDS {
   producto: string;
   variante_carne: string | null;
   notas_extras: string | null;
-  estado: string;
+  estado: 'Pendiente' | 'Terminado' | string;
 }
 
 export interface PersonaKDS {
   idPersona: number;
   nombre: string;
-  estado: string;
+  estado: 'Pendiente' | 'Completado' | string;
   pedidos: PedidoKDS[];
 }
 
@@ -29,6 +29,7 @@ export interface OrdenKDS {
 }
 
 export interface ColaKDSResponse {
+  cola?: OrdenKDS[];
   dineIn: OrdenKDS[];
   takeout: OrdenKDS[];
 }
@@ -36,7 +37,7 @@ export interface ColaKDSResponse {
 export interface LiberarResponse {
   mensaje: string;
   idPedido: number | null;
-  idPersona: number;
+  idPersona: number | null;
   idOrden: number;
   personaCompletada: boolean;
   ordenServida: boolean;
