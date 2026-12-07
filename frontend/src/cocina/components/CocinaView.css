@@ -1,0 +1,368 @@
+.kds-container {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  box-sizing: border-box;
+  color: #1f1412;
+}
+
+.kds-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.kds-topbar h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #1f1412;
+}
+
+.kds-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: #6d5c57;
+}
+
+.kds-counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.kds-counter-pill {
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  border: 1px solid transparent;
+}
+
+.kds-pill-dinein {
+  background: #f8ecea;
+  color: #681a18;
+  border-color: #e6c8c5;
+}
+
+.kds-pill-takeout {
+  background: #fdf3d7;
+  color: #7a5407;
+  border-color: #edd493;
+}
+
+.kds-alert {
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.kds-alert-error {
+  background: #fdecec;
+  color: #8b1e1b;
+  border: 1px solid #f2bcbc;
+}
+
+.kds-alert-success {
+  background: #fdf6e2;
+  color: #5c3d04;
+  border: 1px solid #ecc25d;
+}
+
+.kds-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .kds-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kds-column {
+  background: #ffffff;
+  border: 1px solid #eadcd5;
+  border-radius: 18px;
+  padding: 1.15rem;
+  min-height: 65vh;
+  box-shadow: 0 2px 10px rgba(45, 18, 17, 0.04);
+}
+
+.kds-column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.kds-column-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.kds-column-header span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.kds-col-dinein {
+  background: #681a18;
+  color: #ffffff;
+}
+
+.kds-col-dinein span {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.kds-col-takeout {
+  background: #ecc25d;
+  color: #2d1211;
+}
+
+.kds-col-takeout span {
+  background: rgba(45, 18, 17, 0.12);
+  color: #2d1211;
+}
+
+.kds-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.kds-empty {
+  text-align: center;
+  color: #7c6b66;
+  padding: 2.25rem 1rem;
+  background: #faf3ee;
+  border-radius: 12px;
+  border: 1px dashed #dec9bf;
+  margin: 0;
+}
+
+.kds-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e6d6ce;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(45, 18, 17, 0.05);
+}
+
+.kds-card-priority {
+  border: 2px solid #991b1b;
+}
+
+.kds-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #2d1211;
+  color: #ffffff;
+}
+
+.kds-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.kds-card-title-group h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.kds-fifo-badge {
+  background: #ecc25d;
+  color: #2d1211;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.9rem;
+}
+
+.kds-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kds-priority-tag {
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.2rem 0.5rem;
+  border-radius: 5px;
+  letter-spacing: 0.03em;
+}
+
+.kds-turn-tag {
+  font-size: 0.84rem;
+  color: #e6d6ce;
+}
+
+.kds-takeout-extras {
+  background: #fdf6e2;
+  color: #5c3d04;
+  padding: 0.55rem 1rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #f0dc9e;
+}
+
+.kds-personas-list {
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.kds-persona-block {
+  border: 1px solid #eadcd5;
+  border-radius: 12px;
+  padding: 0.75rem;
+  background: #faf3ee;
+}
+
+.kds-persona-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e7d6cd;
+}
+
+.kds-persona-name {
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: #2d1211;
+}
+
+.kds-btn-persona {
+  background: #ecc25d;
+  color: #2d1211;
+  border: 1px solid #dfb246;
+  border-radius: 8px;
+  padding: 0.42rem 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 0.84rem;
+  transition: background 0.15s ease;
+}
+
+.kds-btn-persona:hover:not(:disabled) {
+  background: #e2b444;
+}
+
+.kds-pedidos-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.kds-pedido-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: #ffffff;
+  border-radius: 10px;
+  border: 1px solid #eadcd5;
+}
+
+.kds-pedido-info {
+  flex: 1;
+}
+
+.kds-pedido-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1rem;
+}
+
+.kds-qty {
+  font-weight: 800;
+  color: #681a18;
+  font-size: 1.08rem;
+}
+
+.kds-product {
+  font-weight: 700;
+  color: #1f1412;
+}
+
+.kds-meat-badge {
+  background: #2d1211;
+  color: #ecc25d;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.kds-notes {
+  margin: 0.35rem 0 0;
+  background: #f9e8e6;
+  color: #7c1d1a;
+  border: 1px solid #ecc9c5;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  display: inline-block;
+  font-size: 0.85rem;
+}
+
+.kds-btn-item {
+  background: #681a18;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 76px;
+  font-size: 0.88rem;
+  transition: background 0.15s ease;
+}
+
+.kds-btn-item:hover:not(:disabled) {
+  background: #521312;
+}
+
+.kds-btn-item:disabled,
+.kds-btn-persona:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kds-item-releasing {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
