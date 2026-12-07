@@ -24,7 +24,7 @@ export class Server {
 
     private configureMiddlewares(): void {
         // Habilitar CORS restringido a orígenes permitidos
-        const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000').split(',');
+        const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000').split(',');
         this.app.use(cors({ origin: allowedOrigins }));
 
         // Parseo de cuerpo JSON con límite de tamaño

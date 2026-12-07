@@ -2,7 +2,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { pool } from '../database/connection';
 import { HttpError } from '../errors/http.error';
 import { ProductoInventario } from '../models/inventario.model';
-import { ActualizarProductoDTO, AjustarStockDTO, CrearProductoDTO } from '../dtos/inventario.dto';
+import { ActualizarProductoDTO, AjustarStockDTO, CrearProductoDTO, MAX_STOCK } from '../dtos/inventario.dto';
 
 type ProductoRow = ProductoInventario & RowDataPacket;
 
@@ -47,19 +47,29 @@ export class InventarioService {
             throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
         }
 
-        const [result] = await pool.execute<ResultSetHeader>(
-            `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [
-                dto.nombre,
-                dto.categoria,
-                dto.precio,
-                dto.stock ?? 0,
-                dto.controla_stock ?? 0,
-                dto.disponible ?? 1,
-                dto.tiempo_estimado_min ?? 5
-            ]
-        );
+        let result: ResultSetHeader;
+        try {
+            const [res] = await pool.execute<ResultSetHeader>(
+                `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    dto.nombre,
+                    dto.categoria,
+                    dto.precio,
+                    dto.stock ?? 0,
+                    dto.controla_stock ?? 0,
+                    dto.disponible ?? 1,
+                    dto.tiempo_estimado_min ?? 5
+                ]
+            );
+            result = res;
+        } catch (err: unknown) {
+            const dbErr = err as { code?: string; errno?: number };
+            if (dbErr?.errno === 1062 || dbErr?.code === 'ER_DUP_ENTRY') {
+                throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
+            }
+            throw err;
+        }
 
         return {
             idProd: result.insertId,
@@ -75,6 +85,16 @@ export class InventarioService {
 
     static async update(idProd: number, dto: ActualizarProductoDTO): Promise<ProductoInventario> {
         await this.getById(idProd);
+
+        if (dto.nombre !== undefined) {
+            const [duplicado] = await pool.execute<ProductoRow[]>(
+                'SELECT idProd FROM inventario WHERE nombre = ? AND idProd <> ?',
+                [dto.nombre, idProd]
+            );
+            if (duplicado.length > 0) {
+                throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
+            }
+        }
 
         const campos: string[] = [];
         const valores: any[] = [];
@@ -110,33 +130,65 @@ export class InventarioService {
 
         if (campos.length > 0) {
             valores.push(idProd);
-            await pool.execute(
-                `UPDATE inventario SET ${campos.join(', ')} WHERE idProd = ?`,
-                valores
-            );
+            try {
+                await pool.execute(
+                    `UPDATE inventario SET ${campos.join(', ')} WHERE idProd = ?`,
+                    valores
+                );
+            } catch (err: unknown) {
+                const dbErr = err as { code?: string; errno?: number };
+                if (dbErr?.errno === 1062 || dbErr?.code === 'ER_DUP_ENTRY') {
+                    throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
+                }
+                throw err;
+            }
         }
 
         return this.getById(idProd);
     }
 
     static async ajustarStock(idProd: number, dto: AjustarStockDTO): Promise<ProductoInventario> {
-        const prod = await this.getById(idProd);
-        let nuevoStock = prod.stock;
+        const connection = await pool.getConnection();
 
-        if (dto.accion === 'sumar') {
-            nuevoStock += dto.cantidad;
-        } else if (dto.accion === 'restar') {
-            nuevoStock = Math.max(0, nuevoStock - dto.cantidad);
-        } else if (dto.accion === 'fijar') {
-            nuevoStock = dto.cantidad;
+        try {
+            await connection.beginTransaction();
+
+            const [rows] = await connection.execute<ProductoRow[]>(
+                'SELECT idProd, nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min FROM inventario WHERE idProd = ? FOR UPDATE',
+                [idProd]
+            );
+            if (rows.length === 0) {
+                throw new HttpError(404, 'Producto no encontrado');
+            }
+
+            const prod = rows[0];
+            let nuevoStock = prod.stock;
+
+            if (dto.accion === 'sumar') {
+                nuevoStock += dto.cantidad;
+            } else if (dto.accion === 'restar') {
+                nuevoStock = Math.max(0, nuevoStock - dto.cantidad);
+            } else if (dto.accion === 'fijar') {
+                nuevoStock = dto.cantidad;
+            }
+
+            if (nuevoStock > MAX_STOCK) {
+                throw new HttpError(400, `El stock resultante no puede exceder ${MAX_STOCK}`);
+            }
+
+            await connection.execute(
+                'UPDATE inventario SET stock = ? WHERE idProd = ?',
+                [nuevoStock, idProd]
+            );
+
+            await connection.commit();
+            return { ...prod, precio: Number(prod.precio), stock: nuevoStock };
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
         }
-
-        await pool.execute(
-            'UPDATE inventario SET stock = ? WHERE idProd = ?',
-            [nuevoStock, idProd]
-        );
-
-        return { ...prod, stock: nuevoStock };
     }
 
     static async toggleDisponible(idProd: number): Promise<ProductoInventario> {
@@ -149,5 +201,22 @@ export class InventarioService {
         );
 
         return { ...prod, disponible: nuevoDisponible };
+    }
+
+    static async delete(idProd: number): Promise<void> {
+        await this.getById(idProd);
+
+        try {
+            await pool.execute('DELETE FROM inventario WHERE idProd = ?', [idProd]);
+        } catch (err: unknown) {
+            const dbErr = err as { code?: string; errno?: number };
+            if (dbErr?.errno === 1451 || dbErr?.code === 'ER_ROW_IS_REFERENCED_2') {
+                throw new HttpError(
+                    409,
+                    'No se puede eliminar este producto porque tiene pedidos registrados. Márcalo como no disponible en su lugar.'
+                );
+            }
+            throw err;
+        }
     }
 }
