@@ -1,0 +1,44 @@
+export interface PedidoKDS {
+  idPedido: number;
+  idProd: number;
+  cantidad: number;
+  producto: string;
+  variante_carne: string | null;
+  notas_extras: string | null;
+  estado: string;
+}
+
+export interface PersonaKDS {
+  idPersona: number;
+  nombre: string;
+  estado: string;
+  pedidos: PedidoKDS[];
+}
+
+export interface OrdenKDS {
+  idOrden: number;
+  idMesa: number | null;
+  numero_mesa: number | null;
+  tipo_servicio: 'Comedor' | 'ParaLlevar';
+  numero_ticket: number | null;
+  complementos_llevar: string | null;
+  estado: string;
+  prioridad: number;
+  fecha_creacion: string;
+  personas: PersonaKDS[];
+}
+
+export interface ColaKDSResponse {
+  dineIn: OrdenKDS[];
+  takeout: OrdenKDS[];
+}
+
+export interface LiberarResponse {
+  mensaje: string;
+  idPedido: number | null;
+  idPersona: number;
+  idOrden: number;
+  personaCompletada: boolean;
+  ordenServida: boolean;
+  mesaAtendida: boolean;
+}
