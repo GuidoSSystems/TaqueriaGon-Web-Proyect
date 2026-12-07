@@ -11,7 +11,11 @@ export class FinanzasRoutes {
 
         router.get('/', FinanzasController.getAll);
         router.get('/corte', FinanzasController.getCorteDiario);
+        router.get('/corte-diario', FinanzasController.getCorteDiario);
+        router.get('/mensual', FinanzasController.getReporteMensual);
+        router.get('/tickets/:idOrden', FinanzasController.getTicketOrden);
         router.post('/gastos', FinanzasController.registrarGasto);
+        router.post('/gasto', FinanzasController.registrarGasto);
         router.post('/ingresos', FinanzasController.registrarIngreso);
 
         return router;
