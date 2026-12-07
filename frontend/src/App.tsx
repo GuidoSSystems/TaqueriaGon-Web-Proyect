@@ -4,6 +4,7 @@ import { LoginView } from './auth/components/LoginView';
 import { getMeRequest, logoutRequest } from './auth/services/auth.service';
 import type { AuthUser } from './auth/types/Auth';
 import { Header } from './components/organisms/Header';
+import { InventarioView } from './inventario/components/InventarioView';
 import { MesasView } from './mesas/components/MesasView';
 import { PosView } from './pos/components/PosView';
 import type { NavTab } from './pos/types/Pos';
@@ -92,7 +93,9 @@ export function App() {
         />
       )}
 
-      {activeTab !== 'pos' && activeTab !== 'mesas' && (
+      {activeTab === 'inventario' && user.rol === 'Administrador' && <InventarioView />}
+
+      {activeTab !== 'pos' && activeTab !== 'mesas' && activeTab !== 'inventario' && (
         <main className="placeholder-main">
           <div className="placeholder-card">
             <h1>Vista de {activeTab}</h1>
