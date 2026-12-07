@@ -108,13 +108,6 @@ export function App() {
           </div>
         </main>
       )}
-        <main className="placeholder-main">
-          <div className="placeholder-card">
-            <h1>Vista de {activeTab}</h1>
-            <p>Esta sección la conectaremos en el siguiente paso.</p>
-          </div>
-        </main>
-      )}
     </div>
   );
 }
