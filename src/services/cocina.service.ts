@@ -40,6 +40,12 @@ interface PersonaContextRow extends RowDataPacket {
     tipo_servicio: 'Comedor' | 'ParaLlevar';
 }
 
+interface OrdenContextRow extends RowDataPacket {
+    idOrden: number;
+    idMesa: number | null;
+    tipo_servicio: 'Comedor' | 'ParaLlevar';
+}
+
 interface CountRow extends RowDataPacket {
     pendientes: number;
 }
@@ -77,7 +83,7 @@ export interface OrdenKDS {
 export interface ResultadoLiberacion {
     mensaje: string;
     idPedido: number | null;
-    idPersona: number;
+    idPersona: number | null;
     idOrden: number;
     personaCompletada: boolean;
     ordenServida: boolean;
@@ -86,7 +92,7 @@ export interface ResultadoLiberacion {
 
 export class CocinaService {
     // Issue #27: Cola global FIFO y prioridad desde MySQL real
-    static async getCola(): Promise<{ dineIn: OrdenKDS[]; takeout: OrdenKDS[] }> {
+    static async getCola(): Promise<{ cola: OrdenKDS[]; dineIn: OrdenKDS[]; takeout: OrdenKDS[] }> {
         const [rows] = await pool.execute<ColaRow[]>(
             `SELECT
                 o.idOrden,
@@ -114,12 +120,9 @@ export class CocinaService {
              INNER JOIN pedidos p ON pe.idPersona = p.idPersona
              INNER JOIN inventario i ON p.idProd = i.idProd
              WHERE o.estado = 'Pendiente'
-               AND pe.estado = 'Pendiente'
-               AND p.estado = 'Pendiente'
              ORDER BY o.prioridad DESC, o.idOrden ASC, pe.idPersona ASC, p.idPedido ASC`
         );
 
-        // Agrupamos las filas planas de SQL en objetos anidados: Orden -> Personas -> Pedidos
         const ordenesMap = new Map<number, OrdenKDS>();
 
         for (const row of rows) {
@@ -162,11 +165,11 @@ export class CocinaService {
             });
         }
 
-        const todas = Array.from(ordenesMap.values());
-        const dineIn = todas.filter((o) => o.tipo_servicio === 'Comedor');
-        const takeout = todas.filter((o) => o.tipo_servicio === 'ParaLlevar');
+        const cola = Array.from(ordenesMap.values());
+        const dineIn = cola.filter((o) => o.tipo_servicio === 'Comedor');
+        const takeout = cola.filter((o) => o.tipo_servicio === 'ParaLlevar');
 
-        return { dineIn, takeout };
+        return { cola, dineIn, takeout };
     }
 
     // Issue #29: Liberación en cascada (Pedido -> Persona -> Orden -> Mesa) con transacción MySQL
@@ -177,7 +180,7 @@ export class CocinaService {
             await connection.beginTransaction();
 
             let idPedido: number | null = dto.idPedido ?? null;
-            let idPersona: number;
+            let idPersona: number | null = null;
             let idOrden: number;
             let idMesa: number | null;
             let tipoServicio: 'Comedor' | 'ParaLlevar';
@@ -186,7 +189,6 @@ export class CocinaService {
             let mesaAtendida = false;
 
             if (dto.idPedido) {
-                // 1. Buscar contexto del pedido
                 const [pedidoRows] = await connection.execute<PedidoContextRow[]>(
                     `SELECT p.idPedido, p.idPersona, pe.idOrden, o.idMesa, o.tipo_servicio
                      FROM pedidos p
@@ -206,13 +208,11 @@ export class CocinaService {
                 idMesa = ctx.idMesa;
                 tipoServicio = ctx.tipo_servicio;
 
-                // 2. Marcar el pedido como Terminado
                 await connection.execute(
                     `UPDATE pedidos SET estado = 'Terminado' WHERE idPedido = ?`,
                     [dto.idPedido]
                 );
 
-                // 3. Revisar si le quedan pedidos pendientes a esa persona
                 const [pendientesPersona] = await connection.execute<CountRow[]>(
                     `SELECT COUNT(*) AS pendientes
                      FROM pedidos
@@ -228,7 +228,6 @@ export class CocinaService {
                     personaCompletada = true;
                 }
             } else if (dto.idPersona) {
-                // Caso alternativo: el cocinero libera toda una persona de un clic
                 const [personaRows] = await connection.execute<PersonaContextRow[]>(
                     `SELECT pe.idPersona, pe.idOrden, o.idMesa, o.tipo_servicio
                      FROM personas pe
@@ -257,11 +256,40 @@ export class CocinaService {
                     [idPersona]
                 );
                 personaCompletada = true;
+            } else if (dto.idOrden) {
+                const [ordenRows] = await connection.execute<OrdenContextRow[]>(
+                    `SELECT idOrden, idMesa, tipo_servicio
+                     FROM ordenes
+                     WHERE idOrden = ?`,
+                    [dto.idOrden]
+                );
+
+                if (ordenRows.length === 0) {
+                    throw new HttpError(404, `Orden ${dto.idOrden} no encontrada`);
+                }
+
+                const ctx = ordenRows[0];
+                idOrden = ctx.idOrden;
+                idMesa = ctx.idMesa;
+                tipoServicio = ctx.tipo_servicio;
+
+                await connection.execute(
+                    `UPDATE pedidos p
+                     INNER JOIN personas pe ON p.idPersona = pe.idPersona
+                     SET p.estado = 'Terminado'
+                     WHERE pe.idOrden = ? AND p.estado = 'Pendiente'`,
+                    [idOrden]
+                );
+
+                await connection.execute(
+                    `UPDATE personas SET estado = 'Completado' WHERE idOrden = ? AND estado = 'Pendiente'`,
+                    [idOrden]
+                );
+                personaCompletada = true;
             } else {
-                throw new HttpError(400, 'Debes enviar idPedido o idPersona para liberar');
+                throw new HttpError(400, 'Debes enviar idPedido, idPersona o idOrden para liberar');
             }
 
-            // 4. Si la persona se completó, revisar si toda la orden ya terminó
             if (personaCompletada) {
                 const [pendientesOrden] = await connection.execute<CountRow[]>(
                     `SELECT COUNT(*) AS pendientes
@@ -277,7 +305,6 @@ export class CocinaService {
                     );
                     ordenServida = true;
 
-                    // 5. Si era para comer aquí, marcar la mesa como Atendida (Rojo)
                     if (tipoServicio === 'Comedor' && idMesa !== null) {
                         await connection.execute(
                             `UPDATE mesas SET estado = 'Atendida' WHERE idMesa = ?`,

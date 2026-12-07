@@ -1,29 +1,81 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getColaCocinaRequest,
+  liberarOrdenRequest,
   liberarPedidoRequest,
-  liberarPersonaRequest,
 } from '../services/cocina.service';
-import type { OrdenKDS } from '../types/Cocina';
+import type { OrdenKDS, PedidoKDS } from '../types/Cocina';
 import './CocinaView.css';
 
+type FiltroServicio = 'Todos' | 'Comedor' | 'ParaLlevar';
+
+interface ResumenItem {
+  key: string;
+  label: string;
+  producto: string;
+  total: number;
+  ordenIds: number[];
+}
+
+const formatHora = (fechaIso: string): string => {
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return '--:--';
+  return fecha.toLocaleTimeString('es-MX', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+};
+
+const calcularMinutosEnCola = (fechaIso: string): number => {
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return 0;
+  const diffMs = Date.now() - fecha.getTime();
+  return Math.max(0, Math.floor(diffMs / 60000));
+};
+
+const formatDestino = (orden: OrdenKDS): string => {
+  if (orden.tipo_servicio === 'ParaLlevar') {
+    const ticket = orden.numero_ticket ?? orden.idOrden;
+    return `Ficha #F-${ticket} · Para Llevar`;
+  }
+  const mesaNum = String(orden.numero_mesa ?? orden.idMesa ?? 0).padStart(2, '0');
+  return `Mesa ${mesaNum}`;
+};
+
+const formatTextoPedido = (pedido: PedidoKDS): string => {
+  const carne = pedido.variante_carne ? ` de ${pedido.variante_carne}` : '';
+  const notas = pedido.notas_extras ? ` (${pedido.notas_extras})` : '';
+  return `${pedido.cantidad}× ${pedido.producto}${carne}${notas}`;
+};
+
+const formatBadgeCantidad = (item: ResumenItem): string => {
+  const esTaco = item.producto.toLowerCase().includes('taco');
+  if (esTaco && item.total >= 5 && item.total % 5 === 0) {
+    return `${item.total / 5}×5 (${item.total})`;
+  }
+  return `${item.total} pzas`;
+};
+
 export const CocinaView = () => {
-  const [dineIn, setDineIn] = useState<OrdenKDS[]>([]);
-  const [takeout, setTakeout] = useState<OrdenKDS[]>([]);
+  const [ordenes, setOrdenes] = useState<OrdenKDS[]>([]);
+  const [filtro, setFiltro] = useState<FiltroServicio>('Todos');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdate, setLastUpdate] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [processingPedidos, setProcessingPedidos] = useState<Set<number>>(new Set());
-  const [processingPersonas, setProcessingPersonas] = useState<Set<number>>(new Set());
+  const [processingOrdenes, setProcessingOrdenes] = useState<Set<number>>(new Set());
 
   const cargarCola = useCallback(async (silencioso = false) => {
     try {
       const data = await getColaCocinaRequest();
-      setDineIn(data.dineIn);
-      setTakeout(data.takeout);
+      const unificada =
+        data.cola ??
+        [...data.dineIn, ...data.takeout].sort(
+          (a, b) => b.prioridad - a.prioridad || a.idOrden - b.idOrden
+        );
+      setOrdenes(unificada);
       setError(null);
-      setLastUpdate(new Date().toLocaleTimeString('es-MX'));
     } catch {
       if (!silencioso) {
         setError('No se pudo conectar con la cola de cocina.');
@@ -33,7 +85,7 @@ export const CocinaView = () => {
     }
   }, []);
 
-  // Issue #26: Carga inicial + polling automático cada 2 segundos
+  // Refresco automático cada 2 segundos sin recargar la página
   useEffect(() => {
     cargarCola(false);
     const intervalId = window.setInterval(() => {
@@ -50,229 +102,389 @@ export const CocinaView = () => {
     }, 3000);
   };
 
-  // Remueve inmediatamente en pantalla el ítem o persona completada (y la orden si quedó vacía)
-  const aplicarRemocionLocal = (
-    setter: React.Dispatch<React.SetStateAction<OrdenKDS[]>>,
-    idPedido?: number,
-    idPersona?: number
-  ) => {
-    setter((ordenesPrev) =>
-      ordenesPrev
-        .map((orden) => {
-          const personasActualizadas = orden.personas
-            .filter((pe) => (idPersona ? pe.idPersona !== idPersona : true))
-            .map((pe) => ({
-              ...pe,
-              pedidos: idPedido ? pe.pedidos.filter((p) => p.idPedido !== idPedido) : pe.pedidos,
-            }))
-            .filter((pe) => pe.pedidos.length > 0);
+  // Tocar un platillo individual -> lo marca en verde y en cascada elimina la orden si ya acabó
+  const handleLiberarPedido = async (idOrden: number, pedido: PedidoKDS) => {
+    if (
+      pedido.estado === 'Terminado' ||
+      processingPedidos.has(pedido.idPedido) ||
+      processingOrdenes.has(idOrden)
+    ) {
+      return;
+    }
 
-          return { ...orden, personas: personasActualizadas };
-        })
-        .filter((orden) => orden.personas.length > 0)
-    );
-  };
-
-  // Issue #28: Liberar un platillo individual
-  const handleLiberarPedido = async (idPedido: number, tipo: 'Comedor' | 'ParaLlevar') => {
-    if (processingPedidos.has(idPedido)) return;
-
-    setProcessingPedidos((prev) => new Set(prev).add(idPedido));
+    setProcessingPedidos((prev) => new Set(prev).add(pedido.idPedido));
     try {
-      const res = await liberarPedidoRequest(idPedido);
-      aplicarRemocionLocal(tipo === 'Comedor' ? setDineIn : setTakeout, idPedido, undefined);
+      const res = await liberarPedidoRequest(pedido.idPedido);
+
+      setOrdenes((prevOrdenes) =>
+        prevOrdenes
+          .map((orden) => {
+            if (orden.idOrden !== idOrden) return orden;
+            if (res.ordenServida) return null;
+
+            const personasActualizadas = orden.personas.map((persona) => {
+              const pedidosActualizados = persona.pedidos.map((p) =>
+                p.idPedido === pedido.idPedido ? { ...p, estado: 'Terminado' } : p
+              );
+              const personaLista = pedidosActualizados.every((p) => p.estado === 'Terminado');
+              return {
+                ...persona,
+                estado: personaLista ? 'Completado' : persona.estado,
+                pedidos: pedidosActualizados,
+              };
+            });
+
+            return { ...orden, personas: personasActualizadas };
+          })
+          .filter((orden): orden is OrdenKDS => orden !== null)
+      );
 
       if (res.mesaAtendida) {
-        mostrarAviso(`Orden #${res.idOrden} servida — Mesa marcada como Atendida.`);
+        mostrarAviso(`Orden #${res.idOrden} liberada — Mesa marcada como Atendida.`);
       } else if (res.ordenServida) {
         mostrarAviso(`Orden #${res.idOrden} lista para entrega.`);
-      } else if (res.personaCompletada) {
-        mostrarAviso(`Comensal completado en Orden #${res.idOrden}.`);
       }
     } catch {
       setError('Error al liberar el platillo. Intenta de nuevo.');
     } finally {
       setProcessingPedidos((prev) => {
         const next = new Set(prev);
-        next.delete(idPedido);
+        next.delete(pedido.idPedido);
         return next;
       });
     }
   };
 
-  // Issue #28: Liberar todos los platillos de una persona de un solo clic
-  const handleLiberarPersona = async (idPersona: number, tipo: 'Comedor' | 'ParaLlevar') => {
-    if (processingPersonas.has(idPersona)) return;
+  // Botón "Liberar Orden Completa" -> libera todo en una transacción SQL
+  const handleLiberarOrden = async (orden: OrdenKDS) => {
+    if (processingOrdenes.has(orden.idOrden)) return;
 
-    setProcessingPersonas((prev) => new Set(prev).add(idPersona));
+    setProcessingOrdenes((prev) => new Set(prev).add(orden.idOrden));
     try {
-      const res = await liberarPersonaRequest(idPersona);
-      aplicarRemocionLocal(tipo === 'Comedor' ? setDineIn : setTakeout, undefined, idPersona);
+      const res = await liberarOrdenRequest(orden.idOrden);
+      setOrdenes((prev) => prev.filter((o) => o.idOrden !== orden.idOrden));
 
       if (res.mesaAtendida) {
-        mostrarAviso(`Orden #${res.idOrden} servida — Mesa marcada como Atendida.`);
-      } else if (res.ordenServida) {
-        mostrarAviso(`Orden #${res.idOrden} lista para entrega.`);
+        mostrarAviso(`Orden #${res.idOrden} liberada — Mesa marcada como Atendida.`);
+      } else {
+        mostrarAviso(`Orden #${res.idOrden} liberada y lista para entrega.`);
       }
     } catch {
-      setError('Error al liberar la sub-orden de la persona.');
+      setError('Error al liberar la orden completa.');
     } finally {
-      setProcessingPersonas((prev) => {
+      setProcessingOrdenes((prev) => {
         const next = new Set(prev);
-        next.delete(idPersona);
+        next.delete(orden.idOrden);
         return next;
       });
     }
   };
 
-  const renderOrdenCard = (orden: OrdenKDS, posicionCola: number) => {
-    const esComedor = orden.tipo_servicio === 'Comedor';
-    const tituloDestino = esComedor
-      ? `Mesa #${orden.numero_mesa ?? orden.idMesa ?? '?'}`
-      : `Ficha #${orden.numero_ticket ?? orden.idOrden}`;
+  const ordenesVisibles = useMemo(() => {
+    if (filtro === 'Todos') return ordenes;
+    return ordenes.filter((o) => o.tipo_servicio === filtro);
+  }, [ordenes, filtro]);
 
-    return (
-      <article
-        key={orden.idOrden}
-        className={`kds-card ${orden.prioridad > 0 ? 'kds-card-priority' : ''}`}
-      >
-        <header className="kds-card-header">
-          <div className="kds-card-title-group">
-            <span className="kds-fifo-badge">#{orden.idOrden}</span>
-            <h3>{tituloDestino}</h3>
-          </div>
-          <div className="kds-card-meta">
-            {orden.prioridad > 0 && <span className="kds-priority-tag">PRIORIDAD</span>}
-            <span className="kds-turn-tag">Turno {posicionCola + 1}</span>
-          </div>
-        </header>
+  // Resumen dinámico de los próximos 5 pedidos en cola FIFO (solo platillos aún pendientes)
+  const resumenProximos5 = useMemo<ResumenItem[]>(() => {
+    const mapa = new Map<string, ResumenItem>();
+    const proximas = ordenes.slice(0, 5);
 
-        {!esComedor && orden.complementos_llevar && (
-          <div className="kds-takeout-extras">
-            <strong>Complementos:</strong> {orden.complementos_llevar}
-          </div>
-        )}
+    for (const orden of proximas) {
+      for (const persona of orden.personas) {
+        for (const pedido of persona.pedidos) {
+          if (pedido.estado === 'Terminado') continue;
+          const label = pedido.variante_carne
+            ? `${pedido.producto} de ${pedido.variante_carne}`
+            : pedido.producto;
+          const key = label.toLowerCase();
+          const existente = mapa.get(key);
 
-        <div className="kds-personas-list">
-          {orden.personas.map((persona) => {
-            const liberandoPersona = processingPersonas.has(persona.idPersona);
+          if (existente) {
+            existente.total += pedido.cantidad;
+            if (!existente.ordenIds.includes(orden.idOrden)) {
+              existente.ordenIds.push(orden.idOrden);
+            }
+          } else {
+            mapa.set(key, {
+              key,
+              label,
+              producto: pedido.producto,
+              total: pedido.cantidad,
+              ordenIds: [orden.idOrden],
+            });
+          }
+        }
+      }
+    }
 
-            return (
-              <section
-                key={persona.idPersona}
-                className={`kds-persona-block ${liberandoPersona ? 'kds-item-releasing' : ''}`}
-              >
-                <div className="kds-persona-header">
-                  <span className="kds-persona-name">{persona.nombre}</span>
-                  <button
-                    type="button"
-                    className="kds-btn-persona"
-                    disabled={liberandoPersona}
-                    onClick={() => handleLiberarPersona(persona.idPersona, orden.tipo_servicio)}
-                  >
-                    {liberandoPersona ? 'Liberando...' : 'Listo Persona'}
-                  </button>
-                </div>
+    return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+  }, [ordenes]);
 
-                <ul className="kds-pedidos-list">
-                  {persona.pedidos.map((pedido) => {
-                    const liberandoPedido =
-                      liberandoPersona || processingPedidos.has(pedido.idPedido);
+  // Sugerencias dinámicas de parrilla basadas en lote principal y orden más antigua
+  const sugerencias = useMemo(() => {
+    const lotePrincipal = resumenProximos5[0] ?? null;
+    const paraLlevarAntigua = ordenes.find((o) => o.tipo_servicio === 'ParaLlevar') ?? null;
+    const ordenMasAntigua = paraLlevarAntigua ?? ordenes[0] ?? null;
 
-                    return (
-                      <li
-                        key={pedido.idPedido}
-                        className={`kds-pedido-row ${liberandoPedido ? 'kds-item-releasing' : ''}`}
-                      >
-                        <div className="kds-pedido-info">
-                          <div className="kds-pedido-main">
-                            <span className="kds-qty">{pedido.cantidad}x</span>
-                            <span className="kds-product">{pedido.producto}</span>
-                            {pedido.variante_carne && (
-                              <span className="kds-meat-badge">{pedido.variante_carne}</span>
-                            )}
-                          </div>
-                          {pedido.notas_extras && (
-                            <p className="kds-notes">{pedido.notas_extras}</p>
-                          )}
-                        </div>
+    return {
+      lotePrincipal,
+      ordenMasAntigua,
+      minutosEspera: ordenMasAntigua ? calcularMinutosEnCola(ordenMasAntigua.fecha_creacion) : 0,
+    };
+  }, [ordenes, resumenProximos5]);
 
-                        <button
-                          type="button"
-                          className="kds-btn-item"
-                          disabled={liberandoPedido}
-                          onClick={() => handleLiberarPedido(pedido.idPedido, orden.tipo_servicio)}
-                          aria-label={`Marcar ${pedido.producto} como terminado`}
-                        >
-                          {liberandoPedido ? '...' : 'Listo'}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      </article>
-    );
+  const toggleFiltro = (tipo: 'Comedor' | 'ParaLlevar') => {
+    setFiltro((prev) => (prev === tipo ? 'Todos' : tipo));
   };
 
   return (
-    <main className="kds-container">
-      <div className="kds-topbar">
-        <div>
-          <h1>Monitor de Cocina (KDS)</h1>
-          <p className="kds-subtitle">
-            Cola FIFO en tiempo real · Actualizado: {lastUpdate || 'Cargando...'}
-          </p>
-        </div>
-        <div className="kds-counters">
-          <span className="kds-counter-pill kds-pill-dinein">
-            Comer Aquí: {dineIn.length}
-          </span>
-          <span className="kds-counter-pill kds-pill-takeout">
-            Para Llevar: {takeout.length}
-          </span>
-        </div>
-      </div>
+    <main className="kds-page">
+      {/* Izquierda: Cola FIFO Unificada (8 cols) -> SOLO la lista de pedidos hace scroll */}
+      <section className="kds-queue-section">
+        <div className="kds-queue-topbar">
+          <div>
+            <h1 className="kds-title">Cola de Cocina (FIFO)</h1>
+            <p className="kds-subtitle">
+              Pedidos mezclados en orden de llegada. Toca un producto para liberarlo en cascada.
+            </p>
+          </div>
 
-      {error && <div className="kds-alert kds-alert-error">{error}</div>}
-      {feedback && <div className="kds-alert kds-alert-success">{feedback}</div>}
+          <div className="kds-legend-pills">
+            <button
+              type="button"
+              onClick={() => toggleFiltro('Comedor')}
+              className={`kds-pill kds-pill-dinein ${
+                filtro === 'Comedor' ? 'is-selected' : filtro === 'ParaLlevar' ? 'is-muted' : ''
+              }`}
+            >
+              Comer Aquí
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleFiltro('ParaLlevar')}
+              className={`kds-pill kds-pill-takeout ${
+                filtro === 'ParaLlevar' ? 'is-selected' : filtro === 'Comedor' ? 'is-muted' : ''
+              }`}
+            >
+              Para Llevar
+            </button>
+          </div>
+        </div>
 
-      {loading ? (
-        <div className="kds-empty">Cargando comandas pendientes...</div>
-      ) : (
-        <div className="kds-split-grid">
-          <section className="kds-column">
-            <header className="kds-column-header kds-col-dinein">
-              <h2>Comer Aquí (Local)</h2>
-              <span>{dineIn.length} pendientes</span>
-            </header>
-            <div className="kds-cards-stack">
-              {dineIn.length === 0 ? (
-                <p className="kds-empty">Sin comandas de comedor pendientes.</p>
-              ) : (
-                dineIn.map((orden, idx) => renderOrdenCard(orden, idx))
-              )}
+        {error && <div className="kds-alert kds-alert-error">{error}</div>}
+        {feedback && <div className="kds-alert kds-alert-success">{feedback}</div>}
+
+        <div className="kds-queue-scroll">
+          {loading ? (
+            <div className="kds-empty">Cargando comandas pendientes...</div>
+          ) : ordenesVisibles.length === 0 ? (
+            <div className="kds-empty">No hay comandas pendientes en cocina.</div>
+          ) : (
+            <div className="kds-queue-list">
+              {ordenesVisibles.map((orden) => {
+                const esParaLlevar = orden.tipo_servicio === 'ParaLlevar';
+                const liberandoOrden = processingOrdenes.has(orden.idOrden);
+                const todoTerminado = orden.personas.every((pe) =>
+                  pe.pedidos.every((p) => p.estado === 'Terminado')
+                );
+
+                return (
+                  <article
+                    key={orden.idOrden}
+                    className={`kds-card ${liberandoOrden || todoTerminado ? 'is-fading' : ''}`}
+                  >
+                    <header
+                      className={`kds-card-header ${
+                        esParaLlevar ? 'kds-header-takeout' : 'kds-header-dinein'
+                      }`}
+                    >
+                      <div className="kds-card-header-left">
+                        <span className="kds-order-id">#{orden.idOrden}</span>
+                        <span className="kds-order-dest">{formatDestino(orden)}</span>
+                      </div>
+
+                      <div className="kds-card-header-right">
+                        <span className="kds-order-time">{formatHora(orden.fecha_creacion)}</span>
+                        <span className="kds-type-chip">
+                          {esParaLlevar ? 'Para Llevar' : 'Comer Aquí'}
+                        </span>
+                      </div>
+                    </header>
+
+                    {esParaLlevar && orden.complementos_llevar && (
+                      <div className="kds-takeout-extras">
+                        <strong>Complementos:</strong> {orden.complementos_llevar}
+                      </div>
+                    )}
+
+                    <div className="kds-card-body">
+                      {orden.personas.map((persona) => {
+                        const personaDone = persona.pedidos.every(
+                          (p) => p.estado === 'Terminado'
+                        );
+
+                        return (
+                          <div key={persona.idPersona} className="kds-persona-group">
+                            <div className="kds-persona-head">
+                              <span className="kds-persona-label">{persona.nombre}</span>
+                              <span
+                                className={`kds-persona-status ${
+                                  personaDone ? 'is-done' : ''
+                                }`}
+                              >
+                                {personaDone ? 'Completada' : 'Pendiente'}
+                              </span>
+                            </div>
+
+                            <div className="kds-items-list">
+                              {persona.pedidos.map((pedido) => {
+                                const isDone = pedido.estado === 'Terminado';
+                                const isBusy =
+                                  liberandoOrden || processingPedidos.has(pedido.idPedido);
+
+                                return (
+                                  <button
+                                    key={pedido.idPedido}
+                                    type="button"
+                                    disabled={isDone || isBusy}
+                                    onClick={() => handleLiberarPedido(orden.idOrden, pedido)}
+                                    className={`kds-item-btn ${isDone ? 'is-done' : ''} ${
+                                      isBusy && !isDone ? 'is-busy' : ''
+                                    }`}
+                                  >
+                                    <span className="kds-item-text">
+                                      {formatTextoPedido(pedido)}
+                                    </span>
+                                    <span
+                                      className="material-symbols-outlined kds-item-icon"
+                                      aria-hidden="true"
+                                    >
+                                      {isDone ? 'check_circle' : 'radio_button_unchecked'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <footer className="kds-card-footer">
+                      <span className="kds-footer-hint">
+                        {todoTerminado
+                          ? 'Orden lista para entrega'
+                          : 'Toca cada platillo al salir'}
+                      </span>
+                      <button
+                        type="button"
+                        className="kds-release-btn"
+                        disabled={liberandoOrden}
+                        onClick={() => handleLiberarOrden(orden)}
+                      >
+                        {liberandoOrden ? 'Liberando...' : 'Liberar Orden Completa'}
+                      </button>
+                    </footer>
+                  </article>
+                );
+              })}
             </div>
-          </section>
-
-          <section className="kds-column">
-            <header className="kds-column-header kds-col-takeout">
-              <h2>Para Llevar (Mostrador)</h2>
-              <span>{takeout.length} pendientes</span>
-            </header>
-            <div className="kds-cards-stack">
-              {takeout.length === 0 ? (
-                <p className="kds-empty">Sin pedidos para llevar pendientes.</p>
-              ) : (
-                takeout.map((orden, idx) => renderOrdenCard(orden, idx))
-              )}
-            </div>
-          </section>
+          )}
         </div>
-      )}
+      </section>
+
+      {/* Derecha: Resumen Próximos 5 y Sugerencias de Parrilla (4 cols) -> Siempre visible */}
+      <aside className="kds-sidebar">
+        <article className="kds-summary-card">
+          <header className="kds-summary-header">
+            <div>
+              <h2>Resumen Próximos 5</h2>
+              <p>Totales agrupados por producto y carne</p>
+            </div>
+            <span className="material-symbols-outlined kds-summary-icon" aria-hidden="true">
+              summarize
+            </span>
+          </header>
+
+          <div className="kds-summary-list">
+            {resumenProximos5.length === 0 ? (
+              <p className="kds-sidebar-empty">Sin productos pendientes por preparar.</p>
+            ) : (
+              resumenProximos5.slice(0, 6).map((item, index) => {
+                const badgeClass =
+                  index === 0
+                    ? 'kds-badge-primary'
+                    : index === 1
+                    ? 'kds-badge-secondary'
+                    : 'kds-badge-neutral';
+
+                return (
+                  <div key={item.key} className="kds-summary-row">
+                    <span className="kds-summary-name">{item.label}</span>
+                    <span className={`kds-summary-badge ${badgeClass}`}>
+                      {formatBadgeCantidad(item)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </article>
+
+        <article className="kds-suggestions-card">
+          <header className="kds-suggestions-header">
+            <span className="material-symbols-outlined kds-bulb-icon" aria-hidden="true">
+              lightbulb
+            </span>
+            <h3>Sugerencias de Parrilla</h3>
+          </header>
+
+          {!sugerencias.lotePrincipal && !sugerencias.ordenMasAntigua ? (
+            <p className="kds-sidebar-empty">
+              Sin alertas de parrilla por ahora. Todo está al día.
+            </p>
+          ) : (
+            <ul className="kds-suggestions-list">
+              {sugerencias.lotePrincipal && (
+                <li>
+                  <span className="material-symbols-outlined kds-sug-bolt" aria-hidden="true">
+                    bolt
+                  </span>
+                  <span>
+                    Prepara{' '}
+                    <strong>
+                      {sugerencias.lotePrincipal.total}{' '}
+                      {sugerencias.lotePrincipal.label.toLowerCase()} en lote
+                    </strong>{' '}
+                    para cubrir{' '}
+                    {sugerencias.lotePrincipal.ordenIds.length > 1
+                      ? `las órdenes ${sugerencias.lotePrincipal.ordenIds
+                          .map((id) => `#${id}`)
+                          .join(', ')} al mismo tiempo.`
+                      : `la orden #${sugerencias.lotePrincipal.ordenIds[0]} más rápido.`}
+                  </span>
+                </li>
+              )}
+
+              {sugerencias.ordenMasAntigua && (
+                <li>
+                  <span className="material-symbols-outlined kds-sug-timer" aria-hidden="true">
+                    timer
+                  </span>
+                  <span>
+                    <strong>{formatDestino(sugerencias.ordenMasAntigua)}</strong> lleva{' '}
+                    {sugerencias.minutosEspera} min en cola;{' '}
+                    {sugerencias.ordenMasAntigua.tipo_servicio === 'ParaLlevar'
+                      ? 'priorizar empaque al salir los platillos.'
+                      : 'priorizar salida a comedor.'}
+                  </span>
+                </li>
+              )}
+            </ul>
+          )}
+        </article>
+      </aside>
     </main>
   );
 };
