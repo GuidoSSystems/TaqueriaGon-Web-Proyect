@@ -7,6 +7,8 @@ import { Header } from './components/organisms/Header';
 import { InventarioView } from './inventario/components/InventarioView';
 import { MesasView } from './mesas/components/MesasView';
 import { PosView } from './pos/components/PosView';
+import { CorteView } from './finanzas/components/CorteView';
+import { FinanzasView } from './finanzas/components/FinanzasView';
 import type { NavTab } from './pos/types/Pos';
 import { CocinaView } from './cocina/components/CocinaView';
 
@@ -93,21 +95,27 @@ export function App() {
           }}
         />
       )}
-      
+          {activeTab === 'cocina' && <CocinaView />}
+
       {activeTab === 'inventario' && user.rol === 'Administrador' && <InventarioView />}
-      {activeTab === 'cocina' && <CocinaView />}
+
+      {activeTab === 'corte' && user.rol === 'Administrador' && <CorteView />}
+
+      {activeTab === 'finanzas' && user.rol === 'Administrador' && <FinanzasView />}
 
       {activeTab !== 'pos' &&
         activeTab !== 'mesas' &&
+        activeTab !== 'cocina' &&
         activeTab !== 'inventario' &&
-        activeTab !== 'cocina' && (
-        <main className="placeholder-main">
-          <div className="placeholder-card">
-            <h1>Vista de {activeTab}</h1>
-            <p>Esta sección la conectaremos en el siguiente paso.</p>
-          </div>
-        </main>
-      )}
+        activeTab !== 'corte' &&
+        activeTab !== 'finanzas' && (
+          <main className="placeholder-main">
+            <div className="placeholder-card">
+              <h1>Vista de {activeTab}</h1>
+              <p>Esta sección la conectaremos en el siguiente paso.</p>
+            </div>
+          </main>
+        )}
     </div>
   );
 }
