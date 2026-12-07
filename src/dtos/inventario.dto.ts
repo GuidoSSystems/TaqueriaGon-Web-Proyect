@@ -1,5 +1,5 @@
 import { HttpError } from '../errors/http.error';
-import { CategoriaProducto } from '../models/inventario.model';
+import { CATEGORIAS_PRODUCTO, CategoriaProducto } from '../models/inventario.model';
 
 export interface CrearProductoDTO {
     nombre: string;
@@ -26,105 +26,181 @@ export interface AjustarStockDTO {
     accion: 'sumar' | 'restar' | 'fijar';
 }
 
-export class InventarioValidator {
-    static validateCrear(body: any): CrearProductoDTO {
-        const { nombre, categoria, precio } = body || {};
+export const MAX_PRECIO = 999999.99;
+export const MAX_STOCK = 100000;
+export const MAX_TIEMPO_MIN = 1440;
 
-        if (!nombre || typeof nombre !== 'string' || !nombre.trim()) {
-            throw new HttpError(400, 'El nombre del producto es obligatorio');
+function parseFlag(value: unknown, fieldName: string): number {
+    if (value === true || value === 1) return 1;
+    if (value === false || value === 0) return 0;
+    throw new HttpError(400, `${fieldName} debe ser 0, 1 o booleano`);
+}
+
+function parseStrictNumber(value: unknown): number | null {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value.trim());
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+}
+
+function validatePrecio(raw: unknown): number {
+    const precioNum = parseStrictNumber(raw);
+    if (precioNum === null || precioNum < 0 || precioNum > MAX_PRECIO) {
+        throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
+    }
+    if (Math.abs(precioNum * 100 - Math.round(precioNum * 100)) > 1e-6) {
+        throw new HttpError(400, 'El precio solo puede tener hasta 2 decimales');
+    }
+    return Math.round(precioNum * 100) / 100;
+}
+
+function validateEnteroEnRango(raw: unknown, max: number, label: string): number {
+    const num = parseStrictNumber(raw);
+    if (num === null || !Number.isInteger(num) || num < 0 || num > max) {
+        throw new HttpError(400, `${label} debe ser un entero entre 0 y ${max}`);
+    }
+    return num;
+}
+
+function validateNombre(raw: unknown, emptyMsg: string): string {
+    if (typeof raw !== 'string' || !raw.trim()) {
+        throw new HttpError(400, emptyMsg);
+    }
+    const limpio = raw.trim();
+    if (limpio.length > 100) {
+        throw new HttpError(400, 'El nombre del producto no puede exceder 100 caracteres');
+    }
+    if (/[<>]/.test(limpio) || /[\x00-\x1F\x7F]/.test(limpio)) {
+        throw new HttpError(400, 'El nombre del producto contiene caracteres no permitidos');
+    }
+    return limpio;
+}
+
+export class InventarioValidator {
+    static validateCrear(body: unknown): CrearProductoDTO {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            throw new HttpError(400, 'El cuerpo de la petición debe ser un objeto válido');
         }
-        if (!categoria || typeof categoria !== 'string' || !categoria.trim()) {
+
+        const obj = body as Record<string, unknown>;
+        const { nombre, categoria, precio } = obj;
+
+        const nombreLimpio = validateNombre(nombre, 'El nombre del producto es obligatorio');
+
+        if (typeof categoria !== 'string' || !categoria.trim()) {
             throw new HttpError(400, 'La categoría es obligatoria');
         }
-
-        const precioNum = Number(precio);
-        if (isNaN(precioNum) || precioNum < 0) {
-            throw new HttpError(400, 'El precio debe ser un número igual o mayor a cero');
+        const categoriaLimpia = categoria.trim() as CategoriaProducto;
+        if (!CATEGORIAS_PRODUCTO.includes(categoriaLimpia)) {
+            throw new HttpError(
+                400,
+                `Categoría inválida. Opciones: ${CATEGORIAS_PRODUCTO.join(', ')}`
+            );
         }
 
-        const stock = body.stock !== undefined ? Number(body.stock) : 0;
-        if (isNaN(stock) || stock < 0) {
-            throw new HttpError(400, 'El stock inicial no puede ser negativo');
-        }
+        const precioNum = validatePrecio(precio);
+
+        const stock =
+            obj.stock !== undefined
+                ? validateEnteroEnRango(obj.stock, MAX_STOCK, 'El stock inicial')
+                : 0;
+
+        const controla_stock =
+            obj.controla_stock !== undefined ? parseFlag(obj.controla_stock, 'controla_stock') : 0;
+
+        const disponible =
+            obj.disponible !== undefined ? parseFlag(obj.disponible, 'disponible') : 1;
+
+        const tiempo_estimado_min =
+            obj.tiempo_estimado_min !== undefined
+                ? validateEnteroEnRango(obj.tiempo_estimado_min, MAX_TIEMPO_MIN, 'El tiempo estimado')
+                : 5;
 
         return {
-            nombre: nombre.trim(),
-            categoria: categoria.trim(),
+            nombre: nombreLimpio,
+            categoria: categoriaLimpia,
             precio: precioNum,
             stock,
-            controla_stock: body.controla_stock ? 1 : 0,
-            disponible: body.disponible !== undefined ? (body.disponible ? 1 : 0) : 1,
-            tiempo_estimado_min: body.tiempo_estimado_min ? Math.max(0, Number(body.tiempo_estimado_min)) : 5
+            controla_stock,
+            disponible,
+            tiempo_estimado_min
         };
     }
 
-    static validateActualizar(body: any): ActualizarProductoDTO {
-        if (!body || typeof body !== 'object') {
+    static validateActualizar(body: unknown): ActualizarProductoDTO {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
             throw new HttpError(400, 'Datos de actualización requeridos');
         }
 
+        const obj = body as Record<string, unknown>;
         const dto: ActualizarProductoDTO = {};
 
-        if (body.nombre !== undefined) {
-            if (typeof body.nombre !== 'string' || !body.nombre.trim()) {
-                throw new HttpError(400, 'El nombre no puede estar vacío');
-            }
-            dto.nombre = body.nombre.trim();
+        if (obj.nombre !== undefined) {
+            dto.nombre = validateNombre(obj.nombre, 'El nombre no puede estar vacío');
         }
 
-        if (body.categoria !== undefined) {
-            if (typeof body.categoria !== 'string' || !body.categoria.trim()) {
+        if (obj.categoria !== undefined) {
+            if (typeof obj.categoria !== 'string' || !obj.categoria.trim()) {
                 throw new HttpError(400, 'La categoría no puede estar vacía');
             }
-            dto.categoria = body.categoria.trim();
-        }
-
-        if (body.precio !== undefined) {
-            const precioNum = Number(body.precio);
-            if (isNaN(precioNum) || precioNum < 0) {
-                throw new HttpError(400, 'El precio debe ser un número válido no negativo');
+            const categoriaLimpia = obj.categoria.trim() as CategoriaProducto;
+            if (!CATEGORIAS_PRODUCTO.includes(categoriaLimpia)) {
+                throw new HttpError(
+                    400,
+                    `Categoría inválida. Opciones: ${CATEGORIAS_PRODUCTO.join(', ')}`
+                );
             }
-            dto.precio = precioNum;
+            dto.categoria = categoriaLimpia;
         }
 
-        if (body.stock !== undefined) {
-            const stockNum = Number(body.stock);
-            if (isNaN(stockNum) || stockNum < 0) {
-                throw new HttpError(400, 'El stock no puede ser negativo');
-            }
-            dto.stock = stockNum;
+        if (obj.precio !== undefined) {
+            dto.precio = validatePrecio(obj.precio);
         }
 
-        if (body.controla_stock !== undefined) {
-            dto.controla_stock = body.controla_stock ? 1 : 0;
+        if (obj.stock !== undefined) {
+            dto.stock = validateEnteroEnRango(obj.stock, MAX_STOCK, 'El stock');
         }
 
-        if (body.disponible !== undefined) {
-            dto.disponible = body.disponible ? 1 : 0;
+        if (obj.controla_stock !== undefined) {
+            dto.controla_stock = parseFlag(obj.controla_stock, 'controla_stock');
         }
 
-        if (body.tiempo_estimado_min !== undefined) {
-            const t = Number(body.tiempo_estimado_min);
-            if (isNaN(t) || t < 0) {
-                throw new HttpError(400, 'Tiempo estimado no válido');
-            }
-            dto.tiempo_estimado_min = t;
+        if (obj.disponible !== undefined) {
+            dto.disponible = parseFlag(obj.disponible, 'disponible');
+        }
+
+        if (obj.tiempo_estimado_min !== undefined) {
+            dto.tiempo_estimado_min = validateEnteroEnRango(
+                obj.tiempo_estimado_min,
+                MAX_TIEMPO_MIN,
+                'El tiempo estimado'
+            );
+        }
+
+        if (Object.keys(dto).length === 0) {
+            throw new HttpError(400, 'Debe proporcionar al menos un campo para actualizar');
         }
 
         return dto;
     }
 
-    static validateAjustarStock(body: any): AjustarStockDTO {
-        const cantidad = Number(body?.cantidad);
-        const accion = body?.accion;
-
-        if (isNaN(cantidad) || cantidad < 0) {
-            throw new HttpError(400, 'La cantidad debe ser un número no negativo');
+    static validateAjustarStock(body: unknown): AjustarStockDTO {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            throw new HttpError(400, 'Datos de ajuste de stock requeridos');
         }
-        if (!['sumar', 'restar', 'fijar'].includes(accion)) {
+
+        const obj = body as Record<string, unknown>;
+        const cantidad = validateEnteroEnRango(obj.cantidad, MAX_STOCK, 'La cantidad');
+        const accion = obj.accion;
+
+        if (typeof accion !== 'string' || !['sumar', 'restar', 'fijar'].includes(accion)) {
             throw new HttpError(400, 'La acción debe ser sumar, restar o fijar');
         }
 
-        return { cantidad, accion };
+        return { cantidad, accion: accion as 'sumar' | 'restar' | 'fijar' };
     }
 }

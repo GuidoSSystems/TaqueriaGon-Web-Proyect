@@ -4,6 +4,7 @@ import { LoginView } from './auth/components/LoginView';
 import { getMeRequest, logoutRequest } from './auth/services/auth.service';
 import type { AuthUser } from './auth/types/Auth';
 import { Header } from './components/organisms/Header';
+import { InventarioView } from './inventario/components/InventarioView';
 import { MesasView } from './mesas/components/MesasView';
 import { PosView } from './pos/components/PosView';
 import type { NavTab } from './pos/types/Pos';
@@ -92,10 +93,21 @@ export function App() {
           }}
         />
       )}
-
+      
+      {activeTab === 'inventario' && user.rol === 'Administrador' && <InventarioView />}
       {activeTab === 'cocina' && <CocinaView />}
 
-      {activeTab !== 'pos' && activeTab !== 'mesas' && activeTab !== 'cocina' && (
+      {activeTab !== 'pos' &&
+        activeTab !== 'mesas' &&
+        activeTab !== 'inventario' &&
+        activeTab !== 'cocina' && (
+        <main className="placeholder-main">
+          <div className="placeholder-card">
+            <h1>Vista de {activeTab}</h1>
+            <p>Esta sección la conectaremos en el siguiente paso.</p>
+          </div>
+        </main>
+      )}
         <main className="placeholder-main">
           <div className="placeholder-card">
             <h1>Vista de {activeTab}</h1>

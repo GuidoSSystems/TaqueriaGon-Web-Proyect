@@ -4,11 +4,19 @@ import { InventarioValidator } from '../dtos/inventario.dto';
 import { HttpError } from '../errors/http.error';
 
 export class InventarioController {
+    private static parseId(rawId: unknown): number | null {
+        const id = Number(rawId);
+        if (!Number.isInteger(id) || id <= 0) {
+            return null;
+        }
+        return id;
+    }
+
     static async getAll(req: Request, res: Response): Promise<void> {
         try {
-            const categoria = req.query.categoria ? String(req.query.categoria) : undefined;
+            const categoria = typeof req.query.categoria === 'string' ? req.query.categoria.trim() : undefined;
             const soloDisponibles = req.query.soloDisponibles === 'true';
-            const productos = await InventarioService.getAll(categoria, soloDisponibles);
+            const productos = await InventarioService.getAll(categoria || undefined, soloDisponibles);
             res.status(200).json(productos);
         } catch (error) {
             InventarioController.handleError(error, res, 'obtener catálogo');
@@ -17,8 +25,8 @@ export class InventarioController {
 
     static async getById(req: Request, res: Response): Promise<void> {
         try {
-            const id = Number(req.params.id);
-            if (isNaN(id)) {
+            const id = InventarioController.parseId(req.params.id);
+            if (!id) {
                 res.status(400).json({ error: 'ID de producto inválido' });
                 return;
             }
@@ -41,8 +49,8 @@ export class InventarioController {
 
     static async update(req: Request, res: Response): Promise<void> {
         try {
-            const id = Number(req.params.id);
-            if (isNaN(id)) {
+            const id = InventarioController.parseId(req.params.id);
+            if (!id) {
                 res.status(400).json({ error: 'ID de producto inválido' });
                 return;
             }
@@ -56,8 +64,8 @@ export class InventarioController {
 
     static async ajustarStock(req: Request, res: Response): Promise<void> {
         try {
-            const id = Number(req.params.id);
-            if (isNaN(id)) {
+            const id = InventarioController.parseId(req.params.id);
+            if (!id) {
                 res.status(400).json({ error: 'ID de producto inválido' });
                 return;
             }
@@ -71,8 +79,8 @@ export class InventarioController {
 
     static async toggleDisponible(req: Request, res: Response): Promise<void> {
         try {
-            const id = Number(req.params.id);
-            if (isNaN(id)) {
+            const id = InventarioController.parseId(req.params.id);
+            if (!id) {
                 res.status(400).json({ error: 'ID de producto inválido' });
                 return;
             }
@@ -80,6 +88,20 @@ export class InventarioController {
             res.status(200).json(producto);
         } catch (error) {
             InventarioController.handleError(error, res, 'cambiar disponibilidad');
+        }
+    }
+
+    static async delete(req: Request, res: Response): Promise<void> {
+        try {
+            const id = InventarioController.parseId(req.params.id);
+            if (!id) {
+                res.status(400).json({ error: 'ID de producto inválido' });
+                return;
+            }
+            await InventarioService.delete(id);
+            res.status(200).json({ mensaje: `Producto ${id} eliminado` });
+        } catch (error) {
+            InventarioController.handleError(error, res, 'eliminar producto');
         }
     }
 
