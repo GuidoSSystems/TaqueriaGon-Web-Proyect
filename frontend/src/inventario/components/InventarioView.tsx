@@ -2,81 +2,80 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/atoms/Button';
 import {
   actualizarProducto,
-  ajustarStockProducto,
   crearProducto,
   eliminarProducto,
   getInventarioList,
-  toggleDisponibleProducto,
 } from '../services/inventario.service';
 import {
   CATEGORIAS_PRODUCTO,
-  type AccionStock,
   type CategoriaProducto,
   type ProductoInventario,
 } from '../types/Inventario';
 import './InventarioView.css';
 
-type FiltroEstado = 'todos' | 'disponibles' | 'no_disponibles' | 'stock_bajo';
-
 const STOCK_BAJO_UMBRAL = 5;
+
+const CATEGORIA_LABELS: Record<CategoriaProducto, string> = {
+  Antojito: 'Antojitos / Tacos',
+  Bebida: 'Bebidas',
+  Snack: 'Hamburguesas / Snacks',
+  Carne: 'Carnes',
+  Extra: 'Extras',
+};
+
+type RowDraft = {
+  precio: string;
+  controla_stock: number;
+  stock: string;
+  disponible: number;
+};
+
+function toDraft(prod: ProductoInventario): RowDraft {
+  return {
+    precio: Number(prod.precio).toFixed(2),
+    controla_stock: prod.controla_stock,
+    stock: String(prod.stock),
+    disponible: prod.disponible,
+  };
+}
+
+function isRowDirty(prod: ProductoInventario, draft?: RowDraft): boolean {
+  if (!draft) return false;
+  return (
+    Number(draft.precio) !== Number(prod.precio) ||
+    draft.controla_stock !== prod.controla_stock ||
+    (draft.controla_stock === 1 && Number(draft.stock) !== prod.stock) ||
+    draft.disponible !== prod.disponible
+  );
+}
 
 export const InventarioView = () => {
   const [productos, setProductos] = useState<ProductoInventario[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, RowDraft>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
-  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
 
-  // Filtros de tabla
+  // Buscador y filtro de categoría (pills)
   const [search, setSearch] = useState<string>('');
-  const [categoriaFiltro, setCategoriaFiltro] = useState<string>('Todas');
-  const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstado>('todos');
+  const [categoriaFiltro, setCategoriaFiltro] = useState<'ALL' | CategoriaProducto>('ALL');
 
-  // Selección y formulario (null = modo crear nuevo producto)
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+  // Panel de crear nuevo producto
+  const [showNewForm, setShowNewForm] = useState<boolean>(false);
+  const [newNombre, setNewNombre] = useState<string>('');
+  const [newCategoria, setNewCategoria] = useState<CategoriaProducto>('Antojito');
+  const [newPrecio, setNewPrecio] = useState<string>('0');
+  const [newControlaStock, setNewControlaStock] = useState<boolean>(false);
+  const [newStock, setNewStock] = useState<string>('0');
+  const [newDisponible, setNewDisponible] = useState<boolean>(true);
+  const [newTiempo, setNewTiempo] = useState<string>('5');
 
-  const [nombre, setNombre] = useState<string>('');
-  const [categoria, setCategoria] = useState<CategoriaProducto>('Antojito');
-  const [precio, setPrecio] = useState<string>('0');
-  const [stock, setStock] = useState<string>('0');
-  const [controlaStock, setControlaStock] = useState<boolean>(false);
-  const [disponible, setDisponible] = useState<boolean>(true);
-  const [tiempoEstimado, setTiempoEstimado] = useState<string>('5');
+  // Confirmación de eliminación
+  const [deleteTarget, setDeleteTarget] = useState<ProductoInventario | null>(null);
 
-  // Ajuste rápido de stock
-  const [accionStock, setAccionStock] = useState<AccionStock>('sumar');
-  const [cantidadStock, setCantidadStock] = useState<string>('1');
-
-  const fillFormFromProducto = (prod: ProductoInventario) => {
-    setSelectedId(prod.idProd);
-    setNombre(prod.nombre);
-    setCategoria(prod.categoria);
-    setPrecio(String(Number(prod.precio)));
-    setStock(String(prod.stock));
-    setControlaStock(prod.controla_stock === 1);
-    setDisponible(prod.disponible === 1);
-    setTiempoEstimado(String(prod.tiempo_estimado_min));
-    setConfirmDelete(false);
-    setAccionStock('sumar');
-    setCantidadStock('1');
-  };
-
-  const resetToNewProduct = () => {
-    setSelectedId(null);
-    setNombre('');
-    setCategoria('Antojito');
-    setPrecio('0');
-    setStock('0');
-    setControlaStock(false);
-    setDisponible(true);
-    setTiempoEstimado('5');
-    setConfirmDelete(false);
-  };
-
-  const loadInventario = async (keepSelectedId?: number | null) => {
+  const loadInventario = async () => {
     setLoading(true);
     const { data, error } = await getInventarioList();
     if (error || !data) {
@@ -86,57 +85,128 @@ export const InventarioView = () => {
     }
 
     setProductos(data);
-    const targetId = keepSelectedId !== undefined ? keepSelectedId : selectedId;
-    if (targetId !== null) {
-      const updated = data.find((p) => p.idProd === targetId);
-      if (updated) {
-        fillFormFromProducto(updated);
-      } else {
-        resetToNewProduct();
-      }
-    }
+    const initialDrafts: Record<number, RowDraft> = {};
+    data.forEach((p) => {
+      initialDrafts[p.idProd] = toDraft(p);
+    });
+    setDrafts(initialDrafts);
     setLoading(false);
   };
 
   useEffect(() => {
-    loadInventario(null);
+    loadInventario();
   }, []);
 
-  const selectedProducto = productos.find((p) => p.idProd === selectedId) || null;
+  const updateDraft = (idProd: number, patch: Partial<RowDraft>) => {
+    setDrafts((prev) => {
+      const current = prev[idProd];
+      if (!current) return prev;
+      return {
+        ...prev,
+        [idProd]: { ...current, ...patch },
+      };
+    });
+  };
 
-  // Contadores KPI
+  const dirtyProducts = productos.filter((p) => isRowDirty(p, drafts[p.idProd]));
+
+  // Contadores compactos KPI (reflejan cambios en vivo)
   const totalProductos = productos.length;
-  const totalDisponibles = productos.filter((p) => p.disponible === 1).length;
-  const totalNoDisponibles = totalProductos - totalDisponibles;
-  const totalStockBajo = productos.filter(
-    (p) => p.controla_stock === 1 && p.stock <= STOCK_BAJO_UMBRAL
+  const totalDisponibles = productos.filter(
+    (p) => (drafts[p.idProd]?.disponible ?? p.disponible) === 1
   ).length;
+  const totalNoDisponibles = totalProductos - totalDisponibles;
+  const totalStockBajo = productos.filter((p) => {
+    const d = drafts[p.idProd];
+    const ctrl = d ? d.controla_stock : p.controla_stock;
+    const stk = d ? Number(d.stock) : p.stock;
+    return ctrl === 1 && Number.isFinite(stk) && stk <= STOCK_BAJO_UMBRAL;
+  }).length;
 
-  // Lista filtrada
   const productosFiltrados = productos.filter((prod) => {
+    const matchCat = categoriaFiltro === 'ALL' || prod.categoria === categoriaFiltro;
     const matchSearch = prod.nombre.toLowerCase().includes(search.trim().toLowerCase());
-    const matchCategoria = categoriaFiltro === 'Todas' || prod.categoria === categoriaFiltro;
-
-    let matchEstado = true;
-    if (estadoFiltro === 'disponibles') {
-      matchEstado = prod.disponible === 1;
-    } else if (estadoFiltro === 'no_disponibles') {
-      matchEstado = prod.disponible === 0;
-    } else if (estadoFiltro === 'stock_bajo') {
-      matchEstado = prod.controla_stock === 1 && prod.stock <= STOCK_BAJO_UMBRAL;
-    }
-
-    return matchSearch && matchCategoria && matchEstado;
+    return matchCat && matchSearch;
   });
 
-  const handleSubmitForm = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSaveChanges = async () => {
+    setFeedback(null);
+
+    if (dirtyProducts.length === 0) {
+      setFeedback({ type: 'success', text: 'No hay cambios pendientes por guardar.' });
+      return;
+    }
+
+    // Validar todas las filas modificadas antes de enviar
+    for (const prod of dirtyProducts) {
+      const d = drafts[prod.idProd];
+      const precioNum = Number(d.precio);
+      const stockNum = d.controla_stock === 1 ? Number(d.stock) : 0;
+
+      if (d.precio.trim() === '' || !Number.isFinite(precioNum) || precioNum < 0) {
+        setFeedback({
+          type: 'error',
+          text: `Precio inválido en "${prod.nombre}". Debe ser un número mayor o igual a 0.`,
+        });
+        return;
+      }
+      if (d.controla_stock === 1 && (!Number.isInteger(stockNum) || stockNum < 0)) {
+        setFeedback({
+          type: 'error',
+          text: `Existencias inválidas en "${prod.nombre}". Debe ser un entero mayor o igual a 0.`,
+        });
+        return;
+      }
+    }
+
+    setSaving(true);
+    const errors: string[] = [];
+
+    for (const prod of dirtyProducts) {
+      const d = drafts[prod.idProd];
+      const { error } = await actualizarProducto(prod.idProd, {
+        precio: Number(d.precio),
+        controla_stock: d.controla_stock,
+        stock: d.controla_stock === 1 ? Number(d.stock) : 0,
+        disponible: d.disponible,
+      });
+
+      if (error) {
+        errors.push(`${prod.nombre}: ${error}`);
+      }
+    }
+
+    await loadInventario();
+    setSaving(false);
+
+    if (errors.length > 0) {
+      setFeedback({ type: 'error', text: errors.join(' | ') });
+    } else {
+      setFeedback({
+        type: 'success',
+        text: 'Cambios de precios, banderas y stock actualizados en el POS.',
+      });
+    }
+  };
+
+  const resetNewForm = () => {
+    setNewNombre('');
+    setNewCategoria('Antojito');
+    setNewPrecio('0');
+    setNewControlaStock(false);
+    setNewStock('0');
+    setNewDisponible(true);
+    setNewTiempo('5');
+  };
+
+  const handleCreateProducto = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFeedback(null);
 
-    const nombreLimpio = nombre.trim();
-    const precioNum = Number(precio);
-    const stockNum = controlaStock ? Number(stock) : 0;
-    const tiempoNum = Number(tiempoEstimado);
+    const nombreLimpio = newNombre.trim();
+    const precioNum = Number(newPrecio);
+    const stockNum = newControlaStock ? Number(newStock) : 0;
+    const tiempoNum = Number(newTiempo);
 
     if (!nombreLimpio) {
       setFeedback({ type: 'error', text: 'El nombre del producto es obligatorio.' });
@@ -151,584 +221,461 @@ export const InventarioView = () => {
       return;
     }
     if (!Number.isInteger(stockNum) || stockNum < 0) {
-      setFeedback({ type: 'error', text: 'El stock debe ser un número entero no negativo.' });
+      setFeedback({ type: 'error', text: 'El stock inicial debe ser un entero no negativo.' });
       return;
     }
     if (!Number.isInteger(tiempoNum) || tiempoNum < 0) {
-      setFeedback({
-        type: 'error',
-        text: 'El tiempo estimado debe ser un número entero no negativo.',
-      });
+      setFeedback({ type: 'error', text: 'El tiempo estimado debe ser un entero no negativo.' });
       return;
     }
 
-    const payload = {
+    setSaving(true);
+    const { data, error } = await crearProducto({
       nombre: nombreLimpio,
-      categoria,
+      categoria: newCategoria,
       precio: precioNum,
       stock: stockNum,
-      controla_stock: controlaStock ? 1 : 0,
-      disponible: disponible ? 1 : 0,
+      controla_stock: newControlaStock ? 1 : 0,
+      disponible: newDisponible ? 1 : 0,
       tiempo_estimado_min: tiempoNum,
-    };
-
-    setSaving(true);
-    if (selectedProducto) {
-      const { data, error } = await actualizarProducto(selectedProducto.idProd, payload);
-      setSaving(false);
-
-      if (error || !data) {
-        setFeedback({ type: 'error', text: error || 'No se pudo actualizar el producto.' });
-        return;
-      }
-
-      setFeedback({
-        type: 'success',
-        text: `Producto "${data.nombre}" actualizado correctamente.`,
-      });
-      await loadInventario(data.idProd);
-    } else {
-      const { data, error } = await crearProducto(payload);
-      setSaving(false);
-
-      if (error || !data) {
-        setFeedback({ type: 'error', text: error || 'No se pudo crear el producto.' });
-        return;
-      }
-
-      setFeedback({
-        type: 'success',
-        text: `Producto "${data.nombre}" agregado al inventario.`,
-      });
-      await loadInventario(data.idProd);
-    }
-  };
-
-  const handleToggleDisponible = async (prod: ProductoInventario) => {
-    setTogglingId(prod.idProd);
-    setFeedback(null);
-
-    const { data, error } = await toggleDisponibleProducto(prod.idProd);
-    setTogglingId(null);
-
-    if (error || !data) {
-      setFeedback({ type: 'error', text: error || 'No se pudo cambiar la disponibilidad.' });
-      return;
-    }
-
-    setProductos((prev) => prev.map((p) => (p.idProd === data.idProd ? data : p)));
-    if (selectedId === data.idProd) {
-      setDisponible(data.disponible === 1);
-    }
-    setFeedback({
-      type: 'success',
-      text: `"${data.nombre}" marcado como ${data.disponible === 1 ? 'Disponible' : 'No disponible'}.`,
-    });
-  };
-
-  const handleAplicarAjusteStock = async (
-    accion: AccionStock = accionStock,
-    cantidadRaw: string = cantidadStock
-  ) => {
-    if (!selectedProducto) return;
-    setFeedback(null);
-
-    const cantidadNum = Number(cantidadRaw);
-    if (!Number.isInteger(cantidadNum) || cantidadNum < 0) {
-      setFeedback({ type: 'error', text: 'Ingresa una cantidad entera mayor o igual a 0.' });
-      return;
-    }
-
-    setSaving(true);
-    const { data, error } = await ajustarStockProducto(selectedProducto.idProd, {
-      cantidad: cantidadNum,
-      accion,
     });
     setSaving(false);
 
     if (error || !data) {
-      setFeedback({ type: 'error', text: error || 'No se pudo ajustar el stock.' });
+      setFeedback({ type: 'error', text: error || 'No se pudo crear el producto.' });
       return;
     }
 
-    setProductos((prev) => prev.map((p) => (p.idProd === data.idProd ? data : p)));
-    setStock(String(data.stock));
+    resetNewForm();
+    setShowNewForm(false);
     setFeedback({
       type: 'success',
-      text: `Stock de "${data.nombre}" actualizado a ${data.stock}.`,
+      text: `Producto "${data.nombre}" agregado al catálogo.`,
     });
+    await loadInventario();
   };
 
   const handleConfirmDelete = async () => {
-    if (!selectedProducto) return;
+    if (!deleteTarget) return;
+
     setSaving(true);
     setFeedback(null);
-
-    const { data, error } = await eliminarProducto(selectedProducto.idProd);
+    const { data, error } = await eliminarProducto(deleteTarget.idProd);
     setSaving(false);
 
     if (error || !data) {
       setFeedback({ type: 'error', text: error || 'No se pudo eliminar el producto.' });
-      setConfirmDelete(false);
+      setDeleteTarget(null);
       return;
     }
 
+    const nombreEliminado = deleteTarget.nombre;
+    setDeleteTarget(null);
     setFeedback({
       type: 'success',
-      text: `Producto "${selectedProducto.nombre}" eliminado del inventario.`,
+      text: `Producto "${nombreEliminado}" eliminado del inventario.`,
     });
-    resetToNewProduct();
-    await loadInventario(null);
+    await loadInventario();
   };
-
-  const previewStock = (() => {
-    if (!selectedProducto) return 0;
-    const cant = Number(cantidadStock);
-    if (!Number.isInteger(cant) || cant < 0) return selectedProducto.stock;
-    if (accionStock === 'sumar') return selectedProducto.stock + cant;
-    if (accionStock === 'restar') return Math.max(0, selectedProducto.stock - cant);
-    return cant;
-  })();
 
   return (
     <main className="inventario-main">
-      <section className="inventario-list-panel">
-        <div className="inventario-header">
-          <div>
-            <h1>Gestión de Inventario</h1>
-            <p>Administra productos, precios, existencias y disponibilidad del menú en tiempo real.</p>
-          </div>
-
-          <div className="header-actions">
-            <button
-              type="button"
-              className="refresh-btn"
-              disabled={loading}
-              onClick={() => loadInventario()}
-            >
-              <span className="material-symbols-outlined" aria-hidden="true">
-                refresh
-              </span>
-              <span>Actualizar</span>
-            </button>
-
-            <Button
-              text="+ Nuevo Producto"
-              type="button"
-              className="new-prod-btn"
-              fnClick={() => {
-                setFeedback(null);
-                resetToNewProduct();
-              }}
-            />
-          </div>
+      {/* Cabecera y botones principales */}
+      <div className="inventario-top">
+        <div>
+          <h1>Catálogo e Inventario</h1>
+          <p>Edición ágil de precios, disponibilidad en POS y control de existencias.</p>
         </div>
 
-        <div className="kpi-row">
-          <div className="kpi-card">
-            <span className="kpi-label">Total catálogo</span>
-            <strong className="kpi-value">{totalProductos}</strong>
-          </div>
-          <div className="kpi-card ok">
-            <span className="kpi-label">Disponibles</span>
-            <strong className="kpi-value">{totalDisponibles}</strong>
-          </div>
-          <div className="kpi-card muted">
-            <span className="kpi-label">No disponibles</span>
-            <strong className="kpi-value">{totalNoDisponibles}</strong>
-          </div>
-          <div className="kpi-card warn">
-            <span className="kpi-label">Stock bajo (≤{STOCK_BAJO_UMBRAL})</span>
-            <strong className="kpi-value">{totalStockBajo}</strong>
-          </div>
-        </div>
-
-        <div className="toolbar">
-          <div className="search-box">
+        <div className="top-actions">
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={loading || saving}
+            onClick={() => {
+              setFeedback(null);
+              loadInventario();
+            }}
+          >
             <span className="material-symbols-outlined" aria-hidden="true">
-              search
+              refresh
             </span>
-            <input
-              type="text"
-              placeholder="Buscar producto por nombre..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+            <span>Actualizar</span>
+          </button>
 
-          <select
-            aria-label="Filtrar por categoría"
-            value={categoriaFiltro}
-            onChange={(e) => setCategoriaFiltro(e.target.value)}
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={saving}
+            onClick={() => {
+              setFeedback(null);
+              setShowNewForm((prev) => !prev);
+            }}
           >
-            <option value="Todas">Todas las categorías</option>
-            {CATEGORIAS_PRODUCTO.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {showNewForm ? 'close' : 'add'}
+            </span>
+            <span>{showNewForm ? 'Cerrar' : 'Nuevo Producto'}</span>
+          </button>
 
-          <select
-            aria-label="Filtrar por estado"
-            value={estadoFiltro}
-            onChange={(e) => setEstadoFiltro(e.target.value as FiltroEstado)}
-          >
-            <option value="todos">Todos los estados</option>
-            <option value="disponibles">Solo disponibles</option>
-            <option value="no_disponibles">No disponibles</option>
-            <option value="stock_bajo">Stock bajo</option>
-          </select>
+          <Button
+            text={
+              saving
+                ? 'Guardando...'
+                : dirtyProducts.length > 0
+                  ? `Guardar Cambios (${dirtyProducts.length})`
+                  : 'Guardar Cambios'
+            }
+            type="button"
+            className="save-primary-btn"
+            disabled={saving || loading}
+            fnClick={handleSaveChanges}
+          />
         </div>
+      </div>
 
-        {loading ? (
-          <p className="empty-state">Cargando inventario desde la base de datos...</p>
-        ) : productosFiltrados.length === 0 ? (
-          <p className="empty-state">No se encontraron productos con los filtros actuales.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="inventario-table">
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Categoría</th>
-                  <th>Precio</th>
-                  <th>Stock</th>
-                  <th>Disponible</th>
-                  <th>Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {productosFiltrados.map((prod) => {
-                  const isSelected = selectedId === prod.idProd;
-                  const isLowStock =
-                    prod.controla_stock === 1 && prod.stock <= STOCK_BAJO_UMBRAL;
-
-                  return (
-                    <tr
-                      key={prod.idProd}
-                      className={`${prod.disponible === 0 ? 'row-unavailable' : ''} ${
-                        isSelected ? 'row-selected' : ''
-                      }`}
-                      onClick={() => {
-                        setFeedback(null);
-                        fillFormFromProducto(prod);
-                      }}
-                    >
-                      <td>
-                        <div className="prod-cell">
-                          <strong>{prod.nombre}</strong>
-                          <span>{prod.tiempo_estimado_min} min est.</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="cat-pill">{prod.categoria}</span>
-                      </td>
-                      <td className="mono-cell">${Number(prod.precio).toFixed(2)}</td>
-                      <td>
-                        {prod.controla_stock === 1 ? (
-                          <span className={`stock-pill ${isLowStock ? 'low' : ''}`}>
-                            {prod.stock} uds
-                          </span>
-                        ) : (
-                          <span className="stock-na">No aplica</span>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`disp-btn ${prod.disponible === 1 ? 'on' : 'off'}`}
-                          disabled={togglingId === prod.idProd}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleDisponible(prod);
-                          }}
-                        >
-                          {togglingId === prod.idProd
-                            ? '...'
-                            : prod.disponible === 1
-                              ? 'Sí'
-                              : 'No'}
-                        </button>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="edit-row-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFeedback(null);
-                            fillFormFromProducto(prod);
-                          }}
-                        >
-                          Editar
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+      {/* Tarjetas resumen compactas */}
+      <section className="kpi-strip" aria-label="Resumen de inventario">
+        <div className="kpi-chip">
+          <span className="kpi-label">Total catálogo</span>
+          <strong className="kpi-value">{totalProductos}</strong>
+        </div>
+        <div className="kpi-chip ok">
+          <span className="kpi-label">Disponibles</span>
+          <strong className="kpi-value">{totalDisponibles}</strong>
+        </div>
+        <div className="kpi-chip muted">
+          <span className="kpi-label">No disponibles</span>
+          <strong className="kpi-value">{totalNoDisponibles}</strong>
+        </div>
+        <div className="kpi-chip warn">
+          <span className="kpi-label">Stock bajo (≤{STOCK_BAJO_UMBRAL})</span>
+          <strong className="kpi-value">{totalStockBajo}</strong>
+        </div>
       </section>
 
-      <aside className="inventario-side-panel">
-        {feedback && <div className={`inventario-feedback ${feedback.type}`}>{feedback.text}</div>}
-
-        <section className="inventario-form-card">
-          <div className="card-top">
-            <div>
-              <h2>
-                {selectedProducto
-                  ? `Editar: ${selectedProducto.nombre}`
-                  : 'Nuevo Producto'}
-              </h2>
-              <p>
-                {selectedProducto
-                  ? `ID #${selectedProducto.idProd} · Cambios guardados directo en MySQL`
-                  : 'Registra un producto nuevo en el catálogo de Taquería Gon.'}
-              </p>
-            </div>
-
-            {selectedProducto && (
-              <span className="id-badge">#{selectedProducto.idProd}</span>
-            )}
+      {/* Formulario desplegable para crear nuevo producto */}
+      {showNewForm && (
+        <section className="new-product-card">
+          <div className="new-product-head">
+            <h2>Nuevo Producto</h2>
+            <p>Agrega un nuevo platillo, carne, bebida o extra directo a MySQL.</p>
           </div>
 
-          <form className="inv-form" onSubmit={handleSubmitForm} noValidate>
-            <div className="field">
-              <label htmlFor="inv-nombre">Nombre del producto</label>
-              <input
-                id="inv-nombre"
-                type="text"
-                maxLength={100}
-                placeholder="Ej. Agua de Horchata 1L"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-              />
-            </div>
+          <form className="new-product-form" onSubmit={handleCreateProducto} noValidate>
+            <div className="form-grid">
+              <div className="field field-wide">
+                <label htmlFor="new-nombre">Nombre</label>
+                <input
+                  id="new-nombre"
+                  type="text"
+                  maxLength={100}
+                  placeholder="Ej. Agua de Limón 1L"
+                  value={newNombre}
+                  onChange={(e) => setNewNombre(e.target.value)}
+                />
+              </div>
 
-            <div className="field-row">
               <div className="field">
-                <label htmlFor="inv-categoria">Categoría</label>
+                <label htmlFor="new-categoria">Categoría</label>
                 <select
-                  id="inv-categoria"
-                  value={categoria}
-                  onChange={(e) => setCategoria(e.target.value as CategoriaProducto)}
+                  id="new-categoria"
+                  value={newCategoria}
+                  onChange={(e) => setNewCategoria(e.target.value as CategoriaProducto)}
                 >
                   {CATEGORIAS_PRODUCTO.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {CATEGORIA_LABELS[cat]}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="field">
-                <label htmlFor="inv-precio">Precio ($)</label>
+                <label htmlFor="new-precio">Precio (MXN)</label>
                 <input
-                  id="inv-precio"
+                  id="new-precio"
                   type="number"
                   min={0}
-                  step="0.5"
-                  value={precio}
-                  onChange={(e) => setPrecio(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="inv-stock">Stock actual</label>
-                <input
-                  id="inv-stock"
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={!controlaStock}
-                  value={controlaStock ? stock : '0'}
-                  onChange={(e) => setStock(e.target.value)}
+                  step="0.50"
+                  value={newPrecio}
+                  onChange={(e) => setNewPrecio(e.target.value)}
                 />
               </div>
 
               <div className="field">
-                <label htmlFor="inv-tiempo">Tiempo est. (min)</label>
+                <label htmlFor="new-stock">Stock inicial</label>
                 <input
-                  id="inv-tiempo"
+                  id="new-stock"
                   type="number"
                   min={0}
                   step={1}
-                  value={tiempoEstimado}
-                  onChange={(e) => setTiempoEstimado(e.target.value)}
+                  disabled={!newControlaStock}
+                  value={newControlaStock ? newStock : '0'}
+                  onChange={(e) => setNewStock(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="new-tiempo">Tiempo (min)</label>
+                <input
+                  id="new-tiempo"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={newTiempo}
+                  onChange={(e) => setNewTiempo(e.target.value)}
                 />
               </div>
             </div>
 
-            <div className="checks-row">
-              <label className="check-item">
-                <input
-                  type="checkbox"
-                  checked={controlaStock}
-                  onChange={(e) => setControlaStock(e.target.checked)}
-                />
-                <span>Controla stock (ej. bebidas, snacks)</span>
-              </label>
+            <div className="new-product-footer">
+              <div className="checks-inline">
+                <label className="check-item">
+                  <input
+                    type="checkbox"
+                    checked={newControlaStock}
+                    onChange={(e) => setNewControlaStock(e.target.checked)}
+                  />
+                  <span>Controla stock</span>
+                </label>
 
-              <label className="check-item">
-                <input
-                  type="checkbox"
-                  checked={disponible}
-                  onChange={(e) => setDisponible(e.target.checked)}
-                />
-                <span>Disponible en menú (POS)</span>
-              </label>
-            </div>
-
-            {confirmDelete && selectedProducto && (
-              <div className="confirm-delete-box">
-                <h3>Confirmar eliminación</h3>
-                <p>
-                  ¿Eliminar <strong>{selectedProducto.nombre}</strong>? Si ya tiene ventas en
-                  historial, el servidor lo bloqueará y podrás marcarlo como no disponible.
-                </p>
-                <div className="confirm-actions">
-                  <button
-                    type="button"
-                    className="confirm-danger"
-                    disabled={saving}
-                    onClick={handleConfirmDelete}
-                  >
-                    Sí, eliminar producto
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    Cancelar
-                  </button>
-                </div>
+                <label className="check-item">
+                  <input
+                    type="checkbox"
+                    checked={newDisponible}
+                    onChange={(e) => setNewDisponible(e.target.checked)}
+                  />
+                  <span>Disponible en POS</span>
+                </label>
               </div>
-            )}
 
-            <div className="form-actions">
-              <Button
-                text={
-                  saving
-                    ? 'Guardando...'
-                    : selectedProducto
-                      ? 'Guardar Cambios'
-                      : 'Crear Producto'
-                }
-                type="submit"
-                className="primary-action-btn"
-                disabled={saving}
-              />
-
-              {selectedProducto && (
-                <div className="secondary-row">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                      setFeedback(null);
-                      resetToNewProduct();
-                    }}
-                  >
-                    Nuevo producto
-                  </button>
-
-                  <button
-                    type="button"
-                    className="delete-trigger-btn"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    Eliminar
-                  </button>
-                </div>
-              )}
+              <div className="new-form-btns">
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={saving}
+                  onClick={() => {
+                    resetNewForm();
+                    setShowNewForm(false);
+                  }}
+                >
+                  Cancelar
+                </button>
+                <Button
+                  text={saving ? 'Creando...' : 'Agregar Producto'}
+                  type="submit"
+                  className="save-primary-btn"
+                  disabled={saving}
+                />
+              </div>
             </div>
           </form>
         </section>
+      )}
 
-        {selectedProducto && selectedProducto.controla_stock === 1 && (
-          <section className="stock-card">
-            <div className="stock-header">
-              <div>
-                <h2>Ajuste Rápido de Stock</h2>
-                <p>{selectedProducto.nombre}</p>
-              </div>
-              <span className="stock-big">{selectedProducto.stock} uds</span>
-            </div>
+      {/* Buscador y filtros por categoría (pills) */}
+      <div className="filters-row">
+        <label className="search-field">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            search
+          </span>
+          <input
+            type="search"
+            placeholder="Buscar taco, bebida, carne..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
 
-            <div className="quick-buttons">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleAplicarAjusteStock('restar', '1')}
-              >
-                -1
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleAplicarAjusteStock('sumar', '1')}
-              >
-                +1
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleAplicarAjusteStock('sumar', '5')}
-              >
-                +5
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleAplicarAjusteStock('sumar', '10')}
-              >
-                +10
-              </button>
-            </div>
+        <div className="category-pills" role="group" aria-label="Filtrar por categoría">
+          <button
+            type="button"
+            className={`cat-pill-btn ${categoriaFiltro === 'ALL' ? 'active' : ''}`}
+            onClick={() => setCategoriaFiltro('ALL')}
+          >
+            Todos
+          </button>
+          {CATEGORIAS_PRODUCTO.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`cat-pill-btn ${categoriaFiltro === cat ? 'active' : ''}`}
+              onClick={() => setCategoriaFiltro(cat)}
+            >
+              {CATEGORIA_LABELS[cat]}
+            </button>
+          ))}
+        </div>
+      </div>
 
-            <div className="stock-custom-row">
-              <select
-                aria-label="Acción de stock"
-                value={accionStock}
-                onChange={(e) => setAccionStock(e.target.value as AccionStock)}
-              >
-                <option value="sumar">Sumar</option>
-                <option value="restar">Restar</option>
-                <option value="fijar">Fijar en</option>
-              </select>
+      {/* Banner de retroalimentación */}
+      {feedback && (
+        <div className={`inventario-feedback ${feedback.type}`} role="status">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            {feedback.type === 'success' ? 'check_circle' : 'error'}
+          </span>
+          <span>{feedback.text}</span>
+        </div>
+      )}
 
-              <input
-                type="number"
-                min={0}
-                step={1}
-                aria-label="Cantidad de ajuste"
-                value={cantidadStock}
-                onChange={(e) => setCantidadStock(e.target.value)}
-              />
+      {/* Confirmación inline de eliminación */}
+      {deleteTarget && (
+        <div className="confirm-delete-bar" role="alert">
+          <div className="confirm-text">
+            <strong>¿Eliminar "{deleteTarget.nombre}"?</strong>
+            <span>
+              Si el producto ya tiene pedidos registrados, el servidor bloqueará el borrado y
+              podrás marcarlo como Agotado.
+            </span>
+          </div>
+          <div className="confirm-actions">
+            <button
+              type="button"
+              className="secondary-btn"
+              disabled={saving}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="danger-btn"
+              disabled={saving}
+              onClick={handleConfirmDelete}
+            >
+              Sí, eliminar
+            </button>
+          </div>
+        </div>
+      )}
 
-              <Button
-                text="Aplicar"
-                type="button"
-                className="apply-stock-btn"
-                disabled={saving}
-                fnClick={() => handleAplicarAjusteStock()}
-              />
-            </div>
+      {/* Tabla principal estilo Catálogo e Inventario */}
+      <section className="table-card">
+        {loading ? (
+          <p className="empty-state">Cargando inventario desde la base de datos...</p>
+        ) : productosFiltrados.length === 0 ? (
+          <p className="empty-state">No se encontraron productos con ese filtro.</p>
+        ) : (
+          <table className="inventario-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Precio (MXN)</th>
+                <th className="text-center">Controla Stock</th>
+                <th className="text-center">Existencias</th>
+                <th className="text-center">Disponible</th>
+                <th className="text-center">Eliminar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {productosFiltrados.map((prod) => {
+                const draft = drafts[prod.idProd] || toDraft(prod);
+                const dirty = isRowDirty(prod, draft);
+                const stockNum = Number(draft.stock);
+                const lowStock =
+                  draft.controla_stock === 1 &&
+                  Number.isFinite(stockNum) &&
+                  stockNum <= STOCK_BAJO_UMBRAL;
 
-            <p className="stock-preview">
-              Resultado estimado: <strong>{previewStock} uds</strong>
-            </p>
-          </section>
+                return (
+                  <tr key={prod.idProd} className={dirty ? 'row-dirty' : ''}>
+                    <td>
+                      <div className="prod-name-cell">
+                        <strong>{prod.nombre}</strong>
+                        {dirty && <span className="dirty-dot">Modificado</span>}
+                      </div>
+                    </td>
+
+                    <td className="cat-cell">{CATEGORIA_LABELS[prod.categoria] || prod.categoria}</td>
+
+                    <td>
+                      <div className="price-input-box">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.50"
+                          aria-label={`Precio de ${prod.nombre}`}
+                          value={draft.precio}
+                          onChange={(e) =>
+                            updateDraft(prod.idProd, { precio: e.target.value })
+                          }
+                        />
+                      </div>
+                    </td>
+
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        className={`flag-pill ${draft.controla_stock === 1 ? 'tracks-on' : 'tracks-off'}`}
+                        onClick={() =>
+                          updateDraft(prod.idProd, {
+                            controla_stock: draft.controla_stock === 1 ? 0 : 1,
+                          })
+                        }
+                      >
+                        {draft.controla_stock === 1 ? 'Sí' : 'No'}
+                      </button>
+                    </td>
+
+                    <td className="text-center">
+                      {draft.controla_stock === 1 ? (
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          aria-label={`Existencias de ${prod.nombre}`}
+                          className={`stock-input ${lowStock ? 'low' : ''}`}
+                          value={draft.stock}
+                          onChange={(e) =>
+                            updateDraft(prod.idProd, { stock: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <span className="stock-dash">—</span>
+                      )}
+                    </td>
+
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        className={`flag-pill ${draft.disponible === 1 ? 'avail-on' : 'avail-off'}`}
+                        onClick={() =>
+                          updateDraft(prod.idProd, {
+                            disponible: draft.disponible === 1 ? 0 : 1,
+                          })
+                        }
+                      >
+                        {draft.disponible === 1 ? 'Disponible' : 'Agotado'}
+                      </button>
+                    </td>
+
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        className="delete-icon-btn"
+                        aria-label={`Eliminar ${prod.nombre}`}
+                        title={`Eliminar ${prod.nombre}`}
+                        disabled={saving}
+                        onClick={() => {
+                          setFeedback(null);
+                          setDeleteTarget(prod);
+                        }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">
+                          delete
+                        </span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-      </aside>
+      </section>
     </main>
   );
 };
