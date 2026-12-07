@@ -5,10 +5,9 @@ import { verifyToken } from '../../middlewares/auth.middleware';
 export class CocinaRoutes {
     static get router(): Router {
         const router = Router();
-        const controller = new CocinaController();
 
-        // Ruta protegida con JWT para evitar acceso no autenticado (cumple rúbrica de seguridad)
-        router.get('/cola', verifyToken, controller.getCola);
+        router.get('/cola', verifyToken, CocinaController.getCola);
+        router.post('/liberar', verifyToken, CocinaController.liberar);
 
         return router;
     }
