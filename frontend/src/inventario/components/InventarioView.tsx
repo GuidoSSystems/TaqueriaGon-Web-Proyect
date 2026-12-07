@@ -14,6 +14,9 @@ import {
 import './InventarioView.css';
 
 const STOCK_BAJO_UMBRAL = 5;
+const MAX_PRECIO = 999999.99;
+const MAX_STOCK = 100000;
+const MAX_TIEMPO_MIN = 1440;
 
 const CATEGORIA_LABELS: Record<CategoriaProducto, string> = {
   Antojito: 'Antojitos / Tacos',
@@ -41,6 +44,8 @@ function toDraft(prod: ProductoInventario): RowDraft {
 
 function isRowDirty(prod: ProductoInventario, draft?: RowDraft): boolean {
   if (!draft) return false;
+  if (draft.precio.trim() === '') return true;
+  if (draft.controla_stock === 1 && draft.stock.trim() === '') return true;
   return (
     Number(draft.precio) !== Number(prod.precio) ||
     draft.controla_stock !== prod.controla_stock ||
@@ -143,17 +148,35 @@ export const InventarioView = () => {
       const precioNum = Number(d.precio);
       const stockNum = d.controla_stock === 1 ? Number(d.stock) : 0;
 
-      if (d.precio.trim() === '' || !Number.isFinite(precioNum) || precioNum < 0) {
+      if (
+        d.precio.trim() === '' ||
+        !Number.isFinite(precioNum) ||
+        precioNum < 0 ||
+        precioNum > MAX_PRECIO
+      ) {
         setFeedback({
           type: 'error',
-          text: `Precio inválido en "${prod.nombre}". Debe ser un número mayor o igual a 0.`,
+          text: `Precio inválido en "${prod.nombre}". Debe estar entre 0 y ${MAX_PRECIO}.`,
         });
         return;
       }
-      if (d.controla_stock === 1 && (!Number.isInteger(stockNum) || stockNum < 0)) {
+      if (Math.abs(precioNum * 100 - Math.round(precioNum * 100)) > 1e-6) {
         setFeedback({
           type: 'error',
-          text: `Existencias inválidas en "${prod.nombre}". Debe ser un entero mayor o igual a 0.`,
+          text: `Precio inválido en "${prod.nombre}". Usa máximo 2 decimales.`,
+        });
+        return;
+      }
+      if (
+        d.controla_stock === 1 &&
+        (d.stock.trim() === '' ||
+          !Number.isInteger(stockNum) ||
+          stockNum < 0 ||
+          stockNum > MAX_STOCK)
+      ) {
+        setFeedback({
+          type: 'error',
+          text: `Existencias inválidas en "${prod.nombre}". Debe ser un entero entre 0 y ${MAX_STOCK}.`,
         });
         return;
       }
@@ -208,24 +231,60 @@ export const InventarioView = () => {
     const stockNum = newControlaStock ? Number(newStock) : 0;
     const tiempoNum = Number(newTiempo);
 
-    if (!nombreLimpio) {
-      setFeedback({ type: 'error', text: 'El nombre del producto es obligatorio.' });
+    if (!nombreLimpio || nombreLimpio.length > 100) {
+      setFeedback({
+        type: 'error',
+        text: 'El nombre del producto es obligatorio (máximo 100 caracteres).',
+      });
       return;
     }
-    if (/[<>]/.test(nombreLimpio)) {
+    if (/[<>]/.test(nombreLimpio) || /[\x00-\x1F\x7F]/.test(nombreLimpio)) {
       setFeedback({ type: 'error', text: 'El nombre contiene caracteres no permitidos.' });
       return;
     }
-    if (!Number.isFinite(precioNum) || precioNum < 0) {
-      setFeedback({ type: 'error', text: 'El precio debe ser un número mayor o igual a 0.' });
+    if (!CATEGORIAS_PRODUCTO.includes(newCategoria)) {
+      setFeedback({ type: 'error', text: 'Categoría seleccionada no válida.' });
       return;
     }
-    if (!Number.isInteger(stockNum) || stockNum < 0) {
-      setFeedback({ type: 'error', text: 'El stock inicial debe ser un entero no negativo.' });
+    if (
+      newPrecio.trim() === '' ||
+      !Number.isFinite(precioNum) ||
+      precioNum < 0 ||
+      precioNum > MAX_PRECIO
+    ) {
+      setFeedback({
+        type: 'error',
+        text: `El precio debe ser un número entre 0 y ${MAX_PRECIO}.`,
+      });
       return;
     }
-    if (!Number.isInteger(tiempoNum) || tiempoNum < 0) {
-      setFeedback({ type: 'error', text: 'El tiempo estimado debe ser un entero no negativo.' });
+    if (Math.abs(precioNum * 100 - Math.round(precioNum * 100)) > 1e-6) {
+      setFeedback({ type: 'error', text: 'El precio solo puede tener hasta 2 decimales.' });
+      return;
+    }
+    if (
+      newControlaStock &&
+      (newStock.trim() === '' ||
+        !Number.isInteger(stockNum) ||
+        stockNum < 0 ||
+        stockNum > MAX_STOCK)
+    ) {
+      setFeedback({
+        type: 'error',
+        text: `El stock inicial debe ser un entero entre 0 y ${MAX_STOCK}.`,
+      });
+      return;
+    }
+    if (
+      newTiempo.trim() === '' ||
+      !Number.isInteger(tiempoNum) ||
+      tiempoNum < 0 ||
+      tiempoNum > MAX_TIEMPO_MIN
+    ) {
+      setFeedback({
+        type: 'error',
+        text: `El tiempo estimado debe ser un entero entre 0 y ${MAX_TIEMPO_MIN}.`,
+      });
       return;
     }
 

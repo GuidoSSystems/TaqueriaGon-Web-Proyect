@@ -159,6 +159,38 @@ describe('Pruebas de Integración y Seguridad - Módulo Inventario (/api/v1/inve
             expect(res.body.error).toContain('al menos un campo');
         });
 
+        it('POST /api/v1/inventario -> debe rechazar null, booleanos, vacíos, arrays o más de 2 decimales (400)', async () => {
+            const resNull = await request(app)
+                .post('/api/v1/inventario')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ nombre: 'Prueba Null', categoria: 'Snack', precio: null });
+            expect(resNull.status).toBe(400);
+
+            const resBoolStock = await request(app)
+                .post('/api/v1/inventario')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ nombre: 'Prueba Bool', categoria: 'Snack', precio: 10, stock: false });
+            expect(resBoolStock.status).toBe(400);
+
+            const resEmptyStock = await request(app)
+                .post('/api/v1/inventario')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ nombre: 'Prueba Vacío', categoria: 'Snack', precio: 10, stock: '' });
+            expect(resEmptyStock.status).toBe(400);
+
+            const resArrayBody = await request(app)
+                .post('/api/v1/inventario')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send([{ nombre: 'Hack', categoria: 'Snack', precio: 10 }]);
+            expect(resArrayBody.status).toBe(400);
+
+            const res3Dec = await request(app)
+                .post('/api/v1/inventario')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ nombre: 'Prueba Dec', categoria: 'Snack', precio: 19.999 });
+            expect(res3Dec.status).toBe(400);
+        });
+
         it('GET /api/v1/inventario/:id -> debe rechazar IDs negativos o no enteros (400)', async () => {
             const resNeg = await request(app)
                 .get('/api/v1/inventario/-5')

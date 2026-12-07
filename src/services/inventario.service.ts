@@ -2,7 +2,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { pool } from '../database/connection';
 import { HttpError } from '../errors/http.error';
 import { ProductoInventario } from '../models/inventario.model';
-import { ActualizarProductoDTO, AjustarStockDTO, CrearProductoDTO } from '../dtos/inventario.dto';
+import { ActualizarProductoDTO, AjustarStockDTO, CrearProductoDTO, MAX_STOCK } from '../dtos/inventario.dto';
 
 type ProductoRow = ProductoInventario & RowDataPacket;
 
@@ -47,19 +47,29 @@ export class InventarioService {
             throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
         }
 
-        const [result] = await pool.execute<ResultSetHeader>(
-            `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [
-                dto.nombre,
-                dto.categoria,
-                dto.precio,
-                dto.stock ?? 0,
-                dto.controla_stock ?? 0,
-                dto.disponible ?? 1,
-                dto.tiempo_estimado_min ?? 5
-            ]
-        );
+        let result: ResultSetHeader;
+        try {
+            const [res] = await pool.execute<ResultSetHeader>(
+                `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    dto.nombre,
+                    dto.categoria,
+                    dto.precio,
+                    dto.stock ?? 0,
+                    dto.controla_stock ?? 0,
+                    dto.disponible ?? 1,
+                    dto.tiempo_estimado_min ?? 5
+                ]
+            );
+            result = res;
+        } catch (err: unknown) {
+            const dbErr = err as { code?: string; errno?: number };
+            if (dbErr?.errno === 1062 || dbErr?.code === 'ER_DUP_ENTRY') {
+                throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
+            }
+            throw err;
+        }
 
         return {
             idProd: result.insertId,
@@ -120,10 +130,18 @@ export class InventarioService {
 
         if (campos.length > 0) {
             valores.push(idProd);
-            await pool.execute(
-                `UPDATE inventario SET ${campos.join(', ')} WHERE idProd = ?`,
-                valores
-            );
+            try {
+                await pool.execute(
+                    `UPDATE inventario SET ${campos.join(', ')} WHERE idProd = ?`,
+                    valores
+                );
+            } catch (err: unknown) {
+                const dbErr = err as { code?: string; errno?: number };
+                if (dbErr?.errno === 1062 || dbErr?.code === 'ER_DUP_ENTRY') {
+                    throw new HttpError(409, `El producto "${dto.nombre}" ya existe en el inventario`);
+                }
+                throw err;
+            }
         }
 
         return this.getById(idProd);
@@ -152,6 +170,10 @@ export class InventarioService {
                 nuevoStock = Math.max(0, nuevoStock - dto.cantidad);
             } else if (dto.accion === 'fijar') {
                 nuevoStock = dto.cantidad;
+            }
+
+            if (nuevoStock > MAX_STOCK) {
+                throw new HttpError(400, `El stock resultante no puede exceder ${MAX_STOCK}`);
             }
 
             await connection.execute(

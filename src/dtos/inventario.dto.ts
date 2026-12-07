@@ -26,14 +26,44 @@ export interface AjustarStockDTO {
     accion: 'sumar' | 'restar' | 'fijar';
 }
 
-const MAX_PRECIO = 999999.99;
-const MAX_STOCK = 100000;
-const MAX_TIEMPO_MIN = 1440;
+export const MAX_PRECIO = 999999.99;
+export const MAX_STOCK = 100000;
+export const MAX_TIEMPO_MIN = 1440;
 
 function parseFlag(value: unknown, fieldName: string): number {
     if (value === true || value === 1) return 1;
     if (value === false || value === 0) return 0;
     throw new HttpError(400, `${fieldName} debe ser 0, 1 o booleano`);
+}
+
+function parseStrictNumber(value: unknown): number | null {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value.trim());
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+}
+
+function validatePrecio(raw: unknown): number {
+    const precioNum = parseStrictNumber(raw);
+    if (precioNum === null || precioNum < 0 || precioNum > MAX_PRECIO) {
+        throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
+    }
+    if (Math.abs(precioNum * 100 - Math.round(precioNum * 100)) > 1e-6) {
+        throw new HttpError(400, 'El precio solo puede tener hasta 2 decimales');
+    }
+    return Math.round(precioNum * 100) / 100;
+}
+
+function validateEnteroEnRango(raw: unknown, max: number, label: string): number {
+    const num = parseStrictNumber(raw);
+    if (num === null || !Number.isInteger(num) || num < 0 || num > max) {
+        throw new HttpError(400, `${label} debe ser un entero entre 0 y ${max}`);
+    }
+    return num;
 }
 
 function validateNombre(raw: unknown, emptyMsg: string): string {
@@ -44,7 +74,7 @@ function validateNombre(raw: unknown, emptyMsg: string): string {
     if (limpio.length > 100) {
         throw new HttpError(400, 'El nombre del producto no puede exceder 100 caracteres');
     }
-    if (/[<>]/.test(limpio)) {
+    if (/[<>]/.test(limpio) || /[\x00-\x1F\x7F]/.test(limpio)) {
         throw new HttpError(400, 'El nombre del producto contiene caracteres no permitidos');
     }
     return limpio;
@@ -52,7 +82,7 @@ function validateNombre(raw: unknown, emptyMsg: string): string {
 
 export class InventarioValidator {
     static validateCrear(body: unknown): CrearProductoDTO {
-        if (!body || typeof body !== 'object') {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
             throw new HttpError(400, 'El cuerpo de la petición debe ser un objeto válido');
         }
 
@@ -72,25 +102,12 @@ export class InventarioValidator {
             );
         }
 
-        const precioNum = Number(precio);
-        if (
-            precio === undefined ||
-            precio === '' ||
-            !Number.isFinite(precioNum) ||
-            precioNum < 0 ||
-            precioNum > MAX_PRECIO
-        ) {
-            throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
-        }
+        const precioNum = validatePrecio(precio);
 
-        let stock = 0;
-        if (obj.stock !== undefined) {
-            const stockNum = Number(obj.stock);
-            if (!Number.isInteger(stockNum) || stockNum < 0 || stockNum > MAX_STOCK) {
-                throw new HttpError(400, `El stock inicial debe ser un entero entre 0 y ${MAX_STOCK}`);
-            }
-            stock = stockNum;
-        }
+        const stock =
+            obj.stock !== undefined
+                ? validateEnteroEnRango(obj.stock, MAX_STOCK, 'El stock inicial')
+                : 0;
 
         const controla_stock =
             obj.controla_stock !== undefined ? parseFlag(obj.controla_stock, 'controla_stock') : 0;
@@ -98,17 +115,10 @@ export class InventarioValidator {
         const disponible =
             obj.disponible !== undefined ? parseFlag(obj.disponible, 'disponible') : 1;
 
-        let tiempo_estimado_min = 5;
-        if (obj.tiempo_estimado_min !== undefined) {
-            const t = Number(obj.tiempo_estimado_min);
-            if (!Number.isInteger(t) || t < 0 || t > MAX_TIEMPO_MIN) {
-                throw new HttpError(
-                    400,
-                    `El tiempo estimado debe ser un entero entre 0 y ${MAX_TIEMPO_MIN}`
-                );
-            }
-            tiempo_estimado_min = t;
-        }
+        const tiempo_estimado_min =
+            obj.tiempo_estimado_min !== undefined
+                ? validateEnteroEnRango(obj.tiempo_estimado_min, MAX_TIEMPO_MIN, 'El tiempo estimado')
+                : 5;
 
         return {
             nombre: nombreLimpio,
@@ -122,7 +132,7 @@ export class InventarioValidator {
     }
 
     static validateActualizar(body: unknown): ActualizarProductoDTO {
-        if (!body || typeof body !== 'object') {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
             throw new HttpError(400, 'Datos de actualización requeridos');
         }
 
@@ -148,24 +158,11 @@ export class InventarioValidator {
         }
 
         if (obj.precio !== undefined) {
-            const precioNum = Number(obj.precio);
-            if (
-                obj.precio === '' ||
-                !Number.isFinite(precioNum) ||
-                precioNum < 0 ||
-                precioNum > MAX_PRECIO
-            ) {
-                throw new HttpError(400, `El precio debe estar entre 0 y ${MAX_PRECIO}`);
-            }
-            dto.precio = precioNum;
+            dto.precio = validatePrecio(obj.precio);
         }
 
         if (obj.stock !== undefined) {
-            const stockNum = Number(obj.stock);
-            if (!Number.isInteger(stockNum) || stockNum < 0 || stockNum > MAX_STOCK) {
-                throw new HttpError(400, `El stock debe ser un entero entre 0 y ${MAX_STOCK}`);
-            }
-            dto.stock = stockNum;
+            dto.stock = validateEnteroEnRango(obj.stock, MAX_STOCK, 'El stock');
         }
 
         if (obj.controla_stock !== undefined) {
@@ -177,14 +174,11 @@ export class InventarioValidator {
         }
 
         if (obj.tiempo_estimado_min !== undefined) {
-            const t = Number(obj.tiempo_estimado_min);
-            if (!Number.isInteger(t) || t < 0 || t > MAX_TIEMPO_MIN) {
-                throw new HttpError(
-                    400,
-                    `El tiempo estimado debe ser un entero entre 0 y ${MAX_TIEMPO_MIN}`
-                );
-            }
-            dto.tiempo_estimado_min = t;
+            dto.tiempo_estimado_min = validateEnteroEnRango(
+                obj.tiempo_estimado_min,
+                MAX_TIEMPO_MIN,
+                'El tiempo estimado'
+            );
         }
 
         if (Object.keys(dto).length === 0) {
@@ -195,17 +189,14 @@ export class InventarioValidator {
     }
 
     static validateAjustarStock(body: unknown): AjustarStockDTO {
-        if (!body || typeof body !== 'object') {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
             throw new HttpError(400, 'Datos de ajuste de stock requeridos');
         }
 
         const obj = body as Record<string, unknown>;
-        const cantidad = Number(obj.cantidad);
+        const cantidad = validateEnteroEnRango(obj.cantidad, MAX_STOCK, 'La cantidad');
         const accion = obj.accion;
 
-        if (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > MAX_STOCK) {
-            throw new HttpError(400, `La cantidad debe ser un entero entre 0 y ${MAX_STOCK}`);
-        }
         if (typeof accion !== 'string' || !['sumar', 'restar', 'fijar'].includes(accion)) {
             throw new HttpError(400, 'La acción debe ser sumar, restar o fijar');
         }
