@@ -241,5 +241,53 @@ describe('Pruebas de Integración y Seguridad - Módulo Finanzas (/api/v1/finanz
             expect(res.body.personas).toHaveLength(1);
             expect(res.body.personas[0].pedidos).toHaveLength(1);
         });
+
+        it('GET /api/v1/finanzas -> lista historial filtrado por tipo y GET /tickets/:idOrden valida ID/404', async () => {
+            jest.spyOn(pool, 'execute').mockResolvedValueOnce([[
+                { idTransaccion: 1, tipo: 'INGRESO', categoria: 'Venta Comedor', monto: '100.00', fecha: '2026-12-07' }
+            ], []] as any);
+
+            const listRes = await request(app)
+                .get('/api/v1/finanzas?limit=10&tipo=INGRESO')
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(listRes.status).toBe(200);
+            expect(listRes.body[0].monto).toBe(100);
+
+            const badTicket = await request(app)
+                .get('/api/v1/finanzas/tickets/abc')
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(badTicket.status).toBe(400);
+
+            jest.spyOn(pool, 'execute').mockResolvedValueOnce([[], []] as any);
+            const notFoundTicket = await request(app)
+                .get('/api/v1/finanzas/tickets/999')
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(notFoundTicket.status).toBe(404);
+        });
+
+        it('POST /api/v1/finanzas/ingresos -> valida y registra ingreso manual (201)', async () => {
+            const badIngreso = await request(app)
+                .post('/api/v1/finanzas/ingresos')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ categoria: 'Otro', monto: -10 });
+            expect(badIngreso.status).toBe(400);
+
+            const badOrden = await request(app)
+                .post('/api/v1/finanzas/ingresos')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ categoria: 'Propina', monto: 50, idOrden: -1 });
+            expect(badOrden.status).toBe(400);
+
+            jest.spyOn(pool, 'execute')
+                .mockResolvedValueOnce([[{ idUsuario: 1 }], []] as any)
+                .mockResolvedValueOnce([{ insertId: 12 }, []] as any);
+
+            const okIngreso = await request(app)
+                .post('/api/v1/finanzas/ingresos')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ categoria: 'Propina', monto: 50, detalle: 'Caja', idOrden: 1 });
+            expect(okIngreso.status).toBe(201);
+            expect(okIngreso.body.monto).toBe(50);
+        });
     });
 });

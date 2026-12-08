@@ -1,0 +1,82 @@
+name: CI/CD - Taquería Gon
+
+on:
+  push:
+    branches: [main, develop, Development]
+  pull_request:
+    branches: [main, develop, Development]
+
+jobs:
+  backend-ci:
+    name: Backend Build & Tests (≥90% Coverage)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Compile TypeScript
+        run: npm run build
+
+      - name: Run Jest Integration & Unit Tests with Coverage
+        env:
+          JWT_SECRET: ci-test-jwt-secret-taqueria-gon
+          DB_HOST: localhost
+          DB_USER: root
+          DB_PASSWORD: ''
+          DB_NAME: taqueriadb
+          DB_PORT: '3306'
+        run: npx jest --coverage --detectOpenHandles --forceExit
+
+      - name: Upload Jest Coverage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage-report
+          path: backend/coverage/
+
+  frontend-ci:
+    name: Frontend Build & E2E (Playwright)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Build React + Vite
+        working-directory: ./frontend
+        run: npm run build
+
+      - name: Install E2E dependencies & Chromium
+        working-directory: ./e2e
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E Tests
+        working-directory: ./e2e
+        run: npx playwright test

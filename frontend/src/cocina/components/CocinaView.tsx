@@ -244,7 +244,7 @@ export const CocinaView = () => {
       <section className="kds-queue-section">
         <div className="kds-queue-topbar">
           <div>
-            <h1 className="kds-title">Cola de Cocina (FIFO)</h1>
+            <h1 className="kds-title">Cola de Cocina</h1>
             <p className="kds-subtitle">
               Pedidos mezclados en orden de llegada. Toca un producto para liberarlo en cascada.
             </p>

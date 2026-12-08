@@ -1,6 +1,10 @@
+import path from 'path';
 import dotenv from 'dotenv';
 
 dotenv.config();
+if (!process.env.JWT_SECRET) {
+    dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+}
 
 export interface Config {
     port: number;

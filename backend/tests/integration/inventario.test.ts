@@ -332,5 +332,82 @@ describe('Pruebas de Integración y Seguridad - Módulo Inventario (/api/v1/inve
             expect(res.status).toBe(409);
             expect(res.body.error).toContain('pedidos registrados');
         });
+
+        it('GET /api/v1/inventario/:id -> obtiene producto existente (200) y 404 si no existe', async () => {
+            jest.spyOn(pool, 'execute').mockResolvedValueOnce([[], []] as any);
+            const notFound = await request(app)
+                .get('/api/v1/inventario/999')
+                .set('Authorization', `Bearer ${trabajadorToken}`);
+            expect(notFound.status).toBe(404);
+
+            jest.spyOn(pool, 'execute').mockResolvedValueOnce([[{
+                idProd: 1, nombre: 'Tacos', categoria: 'Antojito', precio: '20.00',
+                stock: 0, controla_stock: 0, disponible: 1, tiempo_estimado_min: 5
+            }], []] as any);
+            const ok = await request(app)
+                .get('/api/v1/inventario/1')
+                .set('Authorization', `Bearer ${trabajadorToken}`);
+            expect(ok.status).toBe(200);
+            expect(ok.body.precio).toBe(20);
+        });
+
+        it('PUT /api/v1/inventario/:id -> actualiza todos los campos (200)', async () => {
+            jest.spyOn(pool, 'execute')
+                .mockResolvedValueOnce([[{ idProd: 1, nombre: 'Tacos', precio: '20.00' }], []] as any)
+                .mockResolvedValueOnce([[], []] as any)
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []] as any)
+                .mockResolvedValueOnce([[{
+                    idProd: 1, nombre: 'Tacos Especiales', categoria: 'Antojito',
+                    precio: '25.00', stock: 10, controla_stock: 1, disponible: 1, tiempo_estimado_min: 7
+                }], []] as any);
+
+            const res = await request(app)
+                .put('/api/v1/inventario/1')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    nombre: 'Tacos Especiales',
+                    categoria: 'Antojito',
+                    precio: 25,
+                    stock: 10,
+                    controla_stock: 1,
+                    disponible: 1,
+                    tiempo_estimado_min: 7
+                });
+            expect(res.status).toBe(200);
+            expect(res.body.nombre).toBe('Tacos Especiales');
+        });
+
+        it('PATCH /api/v1/inventario/:id/stock -> soporta restar, fijar y devuelve 404 si no existe', async () => {
+            const conn404 = {
+                beginTransaction: jest.fn<any>().mockResolvedValue(undefined),
+                commit: jest.fn<any>().mockResolvedValue(undefined),
+                rollback: jest.fn<any>().mockResolvedValue(undefined),
+                release: jest.fn<any>().mockReturnValue(undefined),
+                execute: jest.fn<any>().mockResolvedValueOnce([[], []])
+            };
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(conn404 as any);
+            const r404 = await request(app)
+                .patch('/api/v1/inventario/999/stock')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ accion: 'restar', cantidad: 2 });
+            expect(r404.status).toBe(404);
+
+            const connFijar = {
+                beginTransaction: jest.fn<any>().mockResolvedValue(undefined),
+                commit: jest.fn<any>().mockResolvedValue(undefined),
+                rollback: jest.fn<any>().mockResolvedValue(undefined),
+                release: jest.fn<any>().mockReturnValue(undefined),
+                execute: jest.fn<any>()
+                    .mockResolvedValueOnce([[{ idProd: 13, nombre: 'Coca', precio: '35.00', stock: 20 }], []])
+                    .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+            };
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(connFijar as any);
+            const rFijar = await request(app)
+                .patch('/api/v1/inventario/13/stock')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ accion: 'fijar', cantidad: 30 });
+            expect(rFijar.status).toBe(200);
+            expect(rFijar.body.stock).toBe(30);
+        });
     });
 });

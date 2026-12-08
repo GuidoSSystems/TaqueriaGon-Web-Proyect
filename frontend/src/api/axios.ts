@@ -1,10 +1,11 @@
 import axios from 'axios';
 
-const apiHost = window.location.hostname || 'localhost';
+const apiHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
+const baseURL = import.meta.env.VITE_API_URL || `http://${apiHost}:3000/api/v1`;
 
 export const apiClient = axios.create({
-  baseURL: `http://${apiHost}:3000/api/v1`,
-  timeout: 3000,
+  baseURL,
+  timeout: 5000,
 });
 
 apiClient.interceptors.request.use((config) => {
