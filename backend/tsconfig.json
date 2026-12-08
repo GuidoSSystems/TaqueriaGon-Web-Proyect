@@ -11,5 +11,5 @@
     "types": ["node", "jest"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "src/public", "tests"]
+  "exclude": ["node_modules", "dist", "tests"]
 }
