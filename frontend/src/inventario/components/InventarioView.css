@@ -420,6 +420,15 @@
         &.text-center {
           text-align: center;
         }
+
+        &:first-child {
+          position: sticky;
+          left: 0;
+          z-index: 3;
+          background-color: #FDF1ED;
+          min-width: 145px;
+          box-shadow: 2px 0 6px rgba(31, 27, 24, 0.06);
+        }
       }
     }
 
@@ -432,10 +441,18 @@
 
       &:hover {
         background-color: #FDF1ED;
+
+        td:first-child {
+          background-color: #FDF1ED;
+        }
       }
 
       &.row-dirty {
         background-color: #FFF9EE;
+
+        td:first-child {
+          background-color: #FFF9EE;
+        }
       }
     }
 
@@ -445,6 +462,15 @@
 
       &.text-center {
         text-align: center;
+      }
+
+      &:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background-color: #FFFFFF;
+        min-width: 145px;
+        box-shadow: 2px 0 6px rgba(31, 27, 24, 0.06);
       }
     }
 
