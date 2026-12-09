@@ -317,7 +317,9 @@
     }
 
     .table-wrap {
+        width: 100%;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     .history-table {
@@ -334,6 +336,7 @@
                 font-size: 12px;
                 font-weight: 600;
                 color: #58413F;
+                white-space: nowrap;
             }
         }
 
@@ -348,6 +351,12 @@
         td {
             padding: 12px 14px;
             font-size: 13px;
+            white-space: nowrap;
+
+            &:nth-child(3) {
+                white-space: normal;
+                min-width: 170px;
+            }
         }
 
         .text-right {
@@ -395,5 +404,25 @@
 @media (max-width: 960px) {
     .charts-row {
         flex-direction: column;
+    }
+}
+
+@media (max-width: 768px) {
+    .finanzas-main {
+        padding: 12px 12px 84px;
+    }
+
+    .history-card {
+        padding: 16px;
+
+        .history-table {
+            min-width: 600px;
+
+            thead th,
+            td {
+                padding: 10px 10px;
+                font-size: 12px;
+            }
+        }
     }
 }

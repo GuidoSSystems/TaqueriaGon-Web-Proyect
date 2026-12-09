@@ -663,3 +663,71 @@
     width: 100%;
   }
 }
+
+@media (max-width: 640px) {
+  .pos-main {
+    padding: 12px 12px 84px;
+    gap: 14px;
+  }
+
+  .keypad-panel {
+    padding: 14px;
+    gap: 12px;
+    border-radius: 18px;
+
+    .steps-bar {
+      gap: 6px;
+
+      .step-pill {
+        padding: 4px 9px;
+        font-size: 11px;
+      }
+    }
+
+    .calc-display {
+      padding: 10px 14px;
+      gap: 10px;
+
+      .calc-info .calc-preview {
+        font-size: 26px;
+      }
+    }
+
+    .keypad-body {
+      gap: 12px;
+      padding: 2px 0;
+
+      .circle-grid {
+        gap: 10px;
+        max-width: 300px;
+      }
+
+      .circle-btn {
+        width: 64px;
+        height: 64px;
+        font-size: 19px;
+
+        &.option-btn {
+          width: 76px;
+          height: 76px;
+          font-size: 11px;
+        }
+      }
+
+      .keypad-actions {
+        padding-top: 10px;
+        gap: 10px;
+
+        .back-btn {
+          width: 48px;
+          height: 48px;
+        }
+
+        .equals-btn {
+          height: 48px;
+          font-size: 17px;
+        }
+      }
+    }
+  }
+}
