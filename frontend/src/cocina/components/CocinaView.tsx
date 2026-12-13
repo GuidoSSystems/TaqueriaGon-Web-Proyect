@@ -6,6 +6,8 @@ import {
 } from '../services/cocina.service';
 import type { OrdenKDS, PedidoKDS } from '../types/Cocina';
 import './CocinaView.css';
+import { Button } from '../../components/atoms/Button';
+
 
 type FiltroServicio = 'Todos' | 'Comedor' | 'ParaLlevar';
 
@@ -155,7 +157,7 @@ export const CocinaView = () => {
     }
   };
 
-  // Botón "Liberar Orden Completa" -> libera todo en una transacción SQL
+  // Boton Liberar Orden Completa
   const handleLiberarOrden = async (orden: OrdenKDS) => {
     if (processingOrdenes.has(orden.idOrden)) return;
 
@@ -185,7 +187,7 @@ export const CocinaView = () => {
     return ordenes.filter((o) => o.tipo_servicio === filtro);
   }, [ordenes, filtro]);
 
-  // Resumen dinámico de los próximos 5 pedidos en cola FIFO (solo platillos aún pendientes)
+
   const resumenProximos5 = useMemo<ResumenItem[]>(() => {
     const mapa = new Map<string, ResumenItem>();
     const proximas = ordenes.slice(0, 5);
@@ -221,7 +223,7 @@ export const CocinaView = () => {
     return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
   }, [ordenes]);
 
-  // Sugerencias dinámicas de parrilla basadas en lote principal y orden más antigua
+
   const sugerencias = useMemo(() => {
     const lotePrincipal = resumenProximos5[0] ?? null;
     const paraLlevarAntigua = ordenes.find((o) => o.tipo_servicio === 'ParaLlevar') ?? null;
@@ -240,7 +242,6 @@ export const CocinaView = () => {
 
   return (
     <main className="kds-page">
-      {/* Izquierda: Cola FIFO Unificada (8 cols) -> SOLO la lista de pedidos hace scroll */}
       <section className="kds-queue-section">
         <div className="kds-queue-topbar">
           <div>
@@ -251,24 +252,21 @@ export const CocinaView = () => {
           </div>
 
           <div className="kds-legend-pills">
-            <button
-              type="button"
-              onClick={() => toggleFiltro('Comedor')}
-              className={`kds-pill kds-pill-dinein ${
-                filtro === 'Comedor' ? 'is-selected' : filtro === 'ParaLlevar' ? 'is-muted' : ''
-              }`}
-            >
-              Comer Aquí
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleFiltro('ParaLlevar')}
-              className={`kds-pill kds-pill-takeout ${
-                filtro === 'ParaLlevar' ? 'is-selected' : filtro === 'Comedor' ? 'is-muted' : ''
-              }`}
-            >
-              Para Llevar
-            </button>
+           <Button
+  text="Comer Aquí"
+  fnClick={() => toggleFiltro('Comedor')}
+  className={`kds-pill kds-pill-dinein ${
+    filtro === 'Comedor' ? 'is-selected' : filtro === 'ParaLlevar' ? 'is-muted' : ''
+  }`}
+/>
+<Button
+  text="Para Llevar"
+  fnClick={() => toggleFiltro('ParaLlevar')}
+  className={`kds-pill kds-pill-takeout ${
+    filtro === 'ParaLlevar' ? 'is-selected' : filtro === 'Comedor' ? 'is-muted' : ''
+  }`}
+/>
+
           </div>
         </div>
 
@@ -377,14 +375,13 @@ export const CocinaView = () => {
                           ? 'Orden lista para entrega'
                           : 'Toca cada platillo al salir'}
                       </span>
-                      <button
-                        type="button"
-                        className="kds-release-btn"
-                        disabled={liberandoOrden}
-                        onClick={() => handleLiberarOrden(orden)}
-                      >
-                        {liberandoOrden ? 'Liberando...' : 'Liberar Orden Completa'}
-                      </button>
+                      <Button
+  text={liberandoOrden ? 'Liberando...' : 'Liberar Orden Completa'}
+  className="kds-release-btn"
+  disabled={liberandoOrden}
+  fnClick={() => handleLiberarOrden(orden)}
+/>
+
                     </footer>
                   </article>
                 );
