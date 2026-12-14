@@ -1,0 +1,356 @@
+.corte-main {
+    flex: 1;
+    width: 100%;
+    max-width: 1152px;
+    margin: 0 auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.corte-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+
+    h1 {
+        margin: 0;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 32px;
+        font-weight: 700;
+        color: #1F1B18;
+    }
+
+    p {
+        margin: 4px 0 0 0;
+        font-size: 14px;
+        color: #58413F;
+    }
+
+    .date-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+
+        input[type="date"] {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid #DFBFBC;
+            background-color: #FFFFFF;
+            font-family: "Instrument Sans", sans-serif;
+            font-size: 13px;
+            color: #1F1B18;
+        }
+
+        .secondary-btn {
+            padding: 9px 14px;
+            border-radius: 10px;
+            border: 1px solid #DFBFBC;
+            background-color: #FFFFFF;
+            color: #1F1B18;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+
+            &:hover {
+                background-color: #FDF1ED;
+            }
+        }
+    }
+}
+
+.corte-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    .kpi-card {
+        flex: 1 1 220px;
+        background-color: #FFFFFF;
+        border: 1px solid #DFBFBC;
+        border-radius: 20px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+
+        .kpi-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #58413F;
+        }
+
+        .kpi-value {
+            font-family: "Afacad Flux", sans-serif;
+            font-size: 34px;
+            font-weight: 700;
+            color: #1F1B18;
+
+            &.error {
+                color: #BA1A1A;
+            }
+
+            &.primary {
+                color: #7D1017;
+            }
+        }
+
+        .kpi-sub {
+            font-size: 13px;
+            color: #58413F;
+        }
+    }
+}
+
+.corte-feedback {
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    &.success {
+        background-color: #D8F0DF;
+        color: #143D22;
+    }
+
+    &.error {
+        background-color: #FFDAD6;
+        color: #93000A;
+    }
+}
+
+.corte-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.tickets-panel {
+    flex: 7;
+    background-color: #FFFFFF;
+    border: 1px solid #DFBFBC;
+    border-radius: 24px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    h2 {
+        margin: 0;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+    }
+
+    .empty-state {
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+        background-color: #FDF1ED;
+        border-radius: 12px;
+        color: #58413F;
+        font-size: 14px;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    .corte-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+
+        thead {
+            background-color: #FDF1ED;
+            border-bottom: 1px solid #DFBFBC;
+
+            th {
+                padding: 11px 12px;
+                font-size: 12px;
+                font-weight: 600;
+                color: #58413F;
+            }
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #EBE0DC;
+
+            &:hover {
+                background-color: #FDF1ED;
+            }
+        }
+
+        td {
+            padding: 11px 12px;
+            font-size: 13px;
+            vertical-align: middle;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mono-cell {
+            white-space: nowrap;
+            font-family: "Source Code Pro", monospace;
+            font-weight: 600;
+        }
+
+        .exp-amount {
+            color: #BA1A1A;
+        }
+
+        .type-pill {
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+
+            &.inc {
+                background-color: #D8F0DF;
+                color: #143D22;
+            }
+
+            &.exp {
+                background-color: #FFDAD6;
+                color: #93000A;
+            }
+        }
+
+        .tx-detail {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+
+            span {
+                font-size: 12px;
+                color: #58413F;
+            }
+        }
+
+        .ticket-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid #DFBFBC;
+            background-color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+
+            &:hover {
+                background-color: #FDF1ED;
+            }
+        }
+
+        .dash {
+            color: #8B716F;
+        }
+    }
+}
+
+.gasto-panel {
+    flex: 5;
+    background-color: #FFFFFF;
+    border: 1px solid #DFBFBC;
+    border-radius: 24px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    h2 {
+        margin: 0;
+        font-family: "Afacad Flux", sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+    }
+
+    p {
+        margin: 0;
+        font-size: 13px;
+        color: #58413F;
+    }
+
+    .gasto-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+
+            label {
+                font-size: 12px;
+                font-weight: 700;
+                color: #58413F;
+            }
+
+            input,
+            select,
+            textarea {
+                width: 100%;
+                padding: 10px 12px;
+                border-radius: 10px;
+                border: 1px solid #DFBFBC;
+                background-color: #FFFFFF;
+                font-family: "Instrument Sans", sans-serif;
+                font-size: 14px;
+                color: #1F1B18;
+
+                &:focus {
+                    outline: 2px solid #7D1017;
+                    outline-offset: 1px;
+                }
+            }
+        }
+
+        .primary-btn-full {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: none;
+            background-color: #7D1017;
+            color: #FFFFFF;
+            font-family: "Instrument Sans", sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+
+            &:hover {
+                background-color: #9E2A2B;
+            }
+
+            &:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+        }
+    }
+}
+
+@media (max-width: 960px) {
+    .corte-body {
+        flex-direction: column;
+    }
+
+    .tickets-panel,
+    .gasto-panel {
+        width: 100%;
+    }
+}

@@ -1,0 +1,66 @@
+services:
+  # node js configuration
+  backend:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      # Dentro de Docker la base de datos se llama como el servicio
+      - DB_HOST=basededatos
+      - DB_PORT=3306
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+    depends_on:
+      basededatos:
+        condition: service_healthy
+
+  # react + vite frontend configuration
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+  # data base configuration
+  basededatos:
+    image: mysql:8.0
+    ports:
+      # 3307 para no chocar con un MySQL instalado en (3306)
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD}
+      - MYSQL_DATABASE=${DB_NAME}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # phpMyAdmin web viewer
+  phpmyadmin:
+    image: phpmyadmin:latest
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      - PMA_HOST=basededatos
+      - PMA_PORT=3306
+    depends_on:
+      basededatos:
+        condition: service_healthy
+
+volumes:
+  db_data:
