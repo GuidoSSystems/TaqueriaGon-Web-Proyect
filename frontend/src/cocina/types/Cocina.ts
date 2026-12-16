@@ -5,6 +5,7 @@ export interface PedidoKDS {
   producto: string;
   variante_carne: string | null;
   notas_extras: string | null;
+  precio?: number;
   estado: 'Pendiente' | 'Terminado' | string;
 }
 

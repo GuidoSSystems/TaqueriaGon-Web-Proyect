@@ -21,6 +21,7 @@ import './PosView.css';
 function detectKind(prod: ProductoInventario): ProductKind {
   const n = prod.nombre.toLowerCase();
   if (prod.categoria.toLowerCase() === 'bebida') return 'bebida';
+  if (n.includes('plato')) return 'plato';
   if (n.includes('hamburguesa')) return 'hamburguesa';
   if (n.includes('hotdog') || n.includes('hot dog')) return 'hotdog';
   return 'antojito';
@@ -28,6 +29,7 @@ function detectKind(prod: ProductoInventario): ProductKind {
 
 const PRODUCT_ORDER = [
   'tacos',
+  'plato',
   'tortas',
   'quesadillas',
   'burros',
@@ -162,6 +164,8 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
   const [meat2, setMeat2] = useState<string>('');
   const [selectedDrink, setSelectedDrink] = useState<DrinkFlavorOption | null>(null);
   const [mixMode, setMixMode] = useState<boolean>(false);
+  const [customPrice, setCustomPrice] = useState<string>('');
+  const [priceError, setPriceError] = useState<string>('');
   const [extras, setExtras] = useState<string[]>([]);
   const [extraBurgerQty, setExtraBurgerQty] = useState<number>(0);
 
@@ -276,14 +280,23 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
     setMeat2('');
     setSelectedDrink(null);
     setMixMode(false);
+    setCustomPrice('');
+    setPriceError('');
     setExtras([]);
     setExtraBurgerQty(0);
   };
 
   const handleSelectQty = (num: string) => {
     setQty((prev) => {
-      if (!prev || prev === '0') return num;
-      return prev.length < 2 ? prev + num : num;
+      if (!prev || prev === '0') {
+        return num === '0' ? '' : num;
+      }
+      const combined = prev + num;
+      const parsed = parseInt(combined, 10);
+      if (!Number.isNaN(parsed) && parsed <= 1000) {
+        return String(parsed);
+      }
+      return num === '0' ? prev : num;
     });
   };
 
@@ -291,7 +304,7 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
     setSelectedProduct(prod);
     if (prod.kind === 'hamburguesa') {
       setMeat1('Res (Normal)');
-    } else if (prod.kind === 'antojito') {
+    } else if (prod.kind === 'antojito' || prod.kind === 'plato') {
       const defaultPastor = meats.find((m) => m.toLowerCase().includes('pastor')) || meats[0] || '';
       setMeat1(defaultPastor);
     } else {
@@ -300,8 +313,16 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
     setMeat2('');
     setSelectedDrink(prod.kind === 'bebida' && prod.drinkFlavors ? prod.drinkFlavors[0] : null);
     setMixMode(false);
+    setCustomPrice(prod.kind === 'plato' ? String(prod.price) : '');
+    setPriceError('');
     setExtras([]);
     setExtraBurgerQty(0);
+  };
+
+  const handleChangeCustomPrice = (value: string) => {
+    const cleaned = value.replace(/[^\d.]/g, '');
+    setCustomPrice(cleaned);
+    setPriceError('');
   };
 
   const handleSelectMeat = (meat: string, isMix: boolean) => {
@@ -349,9 +370,16 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
       ]);
     } else {
       let unitPrice = prod.price;
+      let basePlatoPrice: number | undefined;
       let varianteCarne: string | undefined;
 
-      if (prod.kind === 'hamburguesa') {
+      if (prod.kind === 'plato') {
+        const parsedCustom = parseFloat(customPrice);
+        basePlatoPrice =
+          Number.isFinite(parsedCustom) && parsedCustom >= prod.price ? parsedCustom : prod.price;
+        unitPrice = basePlatoPrice;
+        varianteCarne = meat2 ? `${meat1} / ${meat2}` : meat1 || meats[0] || undefined;
+      } else if (prod.kind === 'hamburguesa') {
         const carneElegida = meat1 || 'Res (Normal)';
         varianteCarne = carneElegida;
         if (carneElegida !== 'Res (Normal)') {
@@ -375,8 +403,21 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
         }
       }
 
-      const notasExtras = finalExtrasList.length ? finalExtrasList.join(', ') : 'Con todo';
-      const detail = varianteCarne ? `${varianteCarne} · ${notasExtras}` : notasExtras;
+      const notasExtras =
+        prod.kind === 'plato'
+          ? finalExtrasList.length
+            ? finalExtrasList.join(', ')
+            : undefined
+          : finalExtrasList.length
+            ? finalExtrasList.join(', ')
+            : 'Con todo';
+
+      const detail =
+        prod.kind === 'plato'
+          ? [varianteCarne, `$${basePlatoPrice}`, notasExtras].filter(Boolean).join(' · ')
+          : varianteCarne
+            ? `${varianteCarne} · ${notasExtras}`
+            : notasExtras || '';
 
       const newItem: ComandaItem = {
         id: Date.now(),
@@ -386,6 +427,7 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
         name: prod.label,
         variante_carne: varianteCarne,
         notas_extras: notasExtras,
+        customPrice: basePlatoPrice,
         detail,
         price: unitPrice,
       };
@@ -401,8 +443,13 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
 
   const handleStepBack = () => {
     const kind = selectedProduct?.kind;
+    setPriceError('');
     if (step === 'extras') {
-      setStep(kind === 'hotdog' ? 'product' : 'meat');
+      if (kind === 'hotdog') setStep('product');
+      else if (kind === 'plato') setStep('price');
+      else setStep('meat');
+    } else if (step === 'price') {
+      setStep('meat');
     } else if (step === 'meat') {
       setStep('product');
     } else if (step === 'product') {
@@ -427,7 +474,7 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
       if (!selectedProduct && chosen) {
         handleSelectProduct(chosen);
       }
-      if (chosen?.kind === 'antojito' && !meat1) {
+      if ((chosen?.kind === 'antojito' || chosen?.kind === 'plato') && !meat1) {
         const defaultPastor = meats.find((m) => m.toLowerCase().includes('pastor')) || meats[0] || '';
         setMeat1(defaultPastor);
       }
@@ -439,9 +486,22 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
     } else if (step === 'meat') {
       if (selectedProduct?.kind === 'bebida') {
         addItemToOrder();
+      } else if (selectedProduct?.kind === 'plato') {
+        if (!customPrice) setCustomPrice(String(selectedProduct.price));
+        setPriceError('');
+        setStep('price');
       } else {
         setStep('extras');
       }
+    } else if (step === 'price') {
+      const minPrice = selectedProduct?.price ?? 80;
+      const parsed = parseFloat(customPrice);
+      if (!Number.isFinite(parsed) || parsed < minPrice) {
+        setPriceError(`El precio mínimo del plato es $${minPrice}`);
+        return;
+      }
+      setPriceError('');
+      setStep('extras');
     } else if (step === 'extras') {
       addItemToOrder();
     }
@@ -456,7 +516,9 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
   const handleChangeQty = (id: number, delta: number) => {
     setItems((prev) =>
       prev
-        .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
+        .map((item) =>
+          item.id === id ? { ...item, qty: Math.min(1000, item.qty + delta) } : item
+        )
         .filter((item) => item.qty > 0)
     );
   };
@@ -485,6 +547,7 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
           cantidad: it.qty,
           variante_carne: it.variante_carne,
           notas_extras: it.notas_extras,
+          ...(it.customPrice !== undefined ? { precio_personalizado: it.customPrice } : {}),
         })),
       })),
     };
@@ -523,6 +586,8 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
         meat2={meat2}
         selectedDrink={selectedDrink}
         mixMode={mixMode}
+        customPrice={customPrice}
+        priceError={priceError}
         extras={extras}
         extraBurgerQty={extraBurgerQty}
         activePerson={activePerson}
@@ -538,6 +603,7 @@ export const PosView = ({ initialMesaId = null }: PosViewProps) => {
         onSelectProduct={handleSelectProduct}
         onSelectMeat={handleSelectMeat}
         onSelectDrink={setSelectedDrink}
+        onChangeCustomPrice={handleChangeCustomPrice}
         onToggleExtra={handleToggleExtra}
         onChangeExtraBurgerQty={setExtraBurgerQty}
       />

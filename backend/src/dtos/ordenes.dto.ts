@@ -6,6 +6,7 @@ export interface ItemPedidoDTO {
     cantidad: number;
     variante_carne?: string;
     notas_extras?: string;
+    precio_personalizado?: number;
 }
 
 export interface PersonaOrdenDTO {
@@ -20,6 +21,11 @@ export interface CrearOrdenDTO {
     complementos_llevar?: string | null;
     prioridad?: number;
     personas: PersonaOrdenDTO[];
+}
+
+export interface CambiarDestinoOrdenDTO {
+    tipo_servicio: TipoServicio;
+    idMesa?: number | null;
 }
 
 export class OrdenesValidator {
@@ -64,8 +70,17 @@ export class OrdenesValidator {
                 if (!Number.isInteger(idProd) || idProd <= 0) {
                     throw new HttpError(400, 'idProd no válido');
                 }
-                if (!Number.isInteger(cantidad) || cantidad <= 0 || cantidad > 100) {
-                    throw new HttpError(400, 'cantidad debe ser un entero entre 1 y 100');
+                if (!Number.isInteger(cantidad) || cantidad <= 0 || cantidad > 1000) {
+                    throw new HttpError(400, 'cantidad debe ser un entero entre 1 y 1000');
+                }
+
+                let precioPersonalizado: number | undefined;
+                if (itemObj.precio_personalizado !== undefined && itemObj.precio_personalizado !== null) {
+                    const parsedPrecio = Number(itemObj.precio_personalizado);
+                    if (!Number.isFinite(parsedPrecio) || parsedPrecio <= 0) {
+                        throw new HttpError(400, 'precio_personalizado debe ser un número mayor a 0');
+                    }
+                    precioPersonalizado = parsedPrecio;
                 }
 
                 const variante =
@@ -82,6 +97,7 @@ export class OrdenesValidator {
                     cantidad,
                     variante_carne: variante,
                     notas_extras: notas,
+                    precio_personalizado: precioPersonalizado,
                 };
             });
 
@@ -108,6 +124,37 @@ export class OrdenesValidator {
             complementos_llevar: complementosLimpios,
             prioridad: prioridad ? Number(prioridad) : 0,
             personas: personasValidadas,
+        };
+    }
+
+    static validateCambiarDestino(body: unknown): CambiarDestinoOrdenDTO {
+        if (!body || typeof body !== 'object') {
+            throw new HttpError(400, 'El cuerpo de la petición debe ser un objeto válido');
+        }
+
+        const { tipo_servicio, idMesa } = body as Record<string, unknown>;
+
+        if (
+            typeof tipo_servicio !== 'string' ||
+            !['Comedor', 'ParaLlevar'].includes(tipo_servicio)
+        ) {
+            throw new HttpError(400, 'tipo_servicio debe ser Comedor o ParaLlevar');
+        }
+
+        if (tipo_servicio === 'Comedor') {
+            const parsedMesa = Number(idMesa);
+            if (!Number.isInteger(parsedMesa) || parsedMesa <= 0) {
+                throw new HttpError(400, 'idMesa válido es requerido para servicio de Comedor');
+            }
+            return {
+                tipo_servicio: 'Comedor',
+                idMesa: parsedMesa,
+            };
+        }
+
+        return {
+            tipo_servicio: 'ParaLlevar',
+            idMesa: null,
         };
     }
 }

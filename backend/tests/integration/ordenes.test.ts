@@ -57,7 +57,8 @@ describe('Pruebas de Integración - Módulo Órdenes (/api/v1/ordenes)', () => {
                 { tipo_servicio: 'ParaLlevar', personas: [{ nombre: 'Ana', pedidos: [] }] },
                 { tipo_servicio: 'ParaLlevar', personas: [{ pedidos: [null] }] },
                 { tipo_servicio: 'ParaLlevar', personas: [{ pedidos: [{ idProd: 0, cantidad: 1 }] }] },
-                { tipo_servicio: 'ParaLlevar', personas: [{ pedidos: [{ idProd: 1, cantidad: 200 }] }] }
+                { tipo_servicio: 'ParaLlevar', personas: [{ pedidos: [{ idProd: 1, cantidad: 1001 }] }] },
+                { tipo_servicio: 'ParaLlevar', personas: [{ pedidos: [{ idProd: 31, cantidad: 1, precio_personalizado: 0 }] }] }
             ];
 
             for (const payload of cases) {
@@ -81,7 +82,9 @@ describe('Pruebas de Integración - Módulo Órdenes (/api/v1/ordenes)', () => {
                 .mockResolvedValueOnce([[{ precio: '20.00' }], []])
                 // 4. SELECT extras
                 .mockResolvedValueOnce([[{ nombre: 'Queso', precio: '15.00' }], []])
-                // 5. INSERT orden
+                // 5. SELECT orden activa existente en mesa (ninguna)
+                .mockResolvedValueOnce([[], []])
+                // 6. INSERT orden
                 .mockResolvedValueOnce([{ insertId: 10 }, []])
                 // 6. UPDATE mesa Esperando
                 .mockResolvedValueOnce([{ affectedRows: 1 }, []])
@@ -134,6 +137,64 @@ describe('Pruebas de Integración - Módulo Órdenes (/api/v1/ordenes)', () => {
             );
         });
 
+        it('agrega pedidos extra a la orden activa existente de una mesa ya atendida/despachada (201)', async () => {
+            const mockExec = jest.fn<any>()
+                // 1. SELECT idUsuario
+                .mockResolvedValueOnce([[{ idUsuario: 2 }], []])
+                // 2. SELECT idMesa
+                .mockResolvedValueOnce([[{ idMesa: 8 }], []])
+                // 3. SELECT precio tacos
+                .mockResolvedValueOnce([[{ precio: '20.00' }], []])
+                // 4. SELECT extras
+                .mockResolvedValueOnce([[], []])
+                // 5. SELECT orden activa existente en mesa -> idOrden 7
+                .mockResolvedValueOnce([[{ idOrden: 7 }], []])
+                // 6. UPDATE ordenes estado = Pendiente
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                // 7. UPDATE mesas estado = Esperando
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                // 8. INSERT persona
+                .mockResolvedValueOnce([{ insertId: 40 }, []])
+                // 9. SELECT inventario FOR UPDATE
+                .mockResolvedValueOnce([[{
+                    idProd: 1,
+                    nombre: 'Tacos',
+                    categoria: 'Antojito',
+                    precio: '20.00',
+                    stock: 0,
+                    controla_stock: 0,
+                    disponible: 1
+                }], []])
+                // 10. INSERT pedido
+                .mockResolvedValueOnce([{ insertId: 50 }, []]);
+
+            const conn = createMockConnection(mockExec);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(conn as any);
+
+            const res = await request(app)
+                .post('/api/v1/ordenes')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({
+                    tipo_servicio: 'Comedor',
+                    idMesa: 8,
+                    personas: [{
+                        nombre: 'Persona 1',
+                        pedidos: [{ idProd: 1, cantidad: 2, variante_carne: 'Pastor' }]
+                    }]
+                });
+
+            expect(res.status).toBe(201);
+            expect(res.body.idOrden).toBe(7);
+            expect(mockExec).toHaveBeenCalledWith(
+                expect.stringContaining("UPDATE ordenes SET estado = 'Pendiente'"),
+                [7]
+            );
+            expect(mockExec).not.toHaveBeenCalledWith(
+                expect.stringContaining('INSERT INTO ordenes'),
+                expect.anything()
+            );
+        });
+
         it('crea orden ParaLlevar autogenerando numero_ticket y complementos (201)', async () => {
             const mockExec = jest.fn<any>()
                 .mockResolvedValueOnce([[{ idUsuario: 2 }], []])
@@ -168,6 +229,90 @@ describe('Pruebas de Integración - Módulo Órdenes (/api/v1/ordenes)', () => {
             expect(res.status).toBe(201);
             expect(res.body.numero_ticket).toBe(105);
             expect(res.body.complementos_llevar).toBe('Salsa roja y limones');
+        });
+
+        it('crea orden con Plato de precio personalizado + Queso (201) y rechaza precio menor al mínimo (400)', async () => {
+            const mockExecOk = jest.fn<any>()
+                .mockResolvedValueOnce([[{ idUsuario: 2 }], []])
+                .mockResolvedValueOnce([[{ nextTicket: 106 }], []])
+                .mockResolvedValueOnce([[{ precio: '20.00' }], []])
+                .mockResolvedValueOnce([[{ nombre: 'Queso', precio: '15.00' }], []])
+                .mockResolvedValueOnce([{ insertId: 12 }, []])
+                .mockResolvedValueOnce([{ insertId: 22 }, []])
+                .mockResolvedValueOnce([[{
+                    idProd: 31,
+                    nombre: 'Plato',
+                    categoria: 'Antojito',
+                    precio: '80.00',
+                    stock: 0,
+                    controla_stock: 0,
+                    disponible: 1
+                }], []])
+                .mockResolvedValueOnce([{ insertId: 32 }, []]);
+
+            const connOk = createMockConnection(mockExecOk);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(connOk as any);
+
+            const resOk = await request(app)
+                .post('/api/v1/ordenes')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({
+                    tipo_servicio: 'ParaLlevar',
+                    personas: [{
+                        pedidos: [{
+                            idProd: 31,
+                            cantidad: 2,
+                            variante_carne: 'Pastor',
+                            notas_extras: '+Queso',
+                            precio_personalizado: 120
+                        }]
+                    }]
+                });
+
+            expect(resOk.status).toBe(201);
+            // (120 + 15) * 2 = 270
+            expect(mockExecOk).toHaveBeenCalledWith(
+                expect.stringContaining('INSERT INTO pedidos'),
+                expect.arrayContaining([22, 31, 2, 'Plato', 'Pastor', '+Queso', 270, 'Pendiente'])
+            );
+
+            const mockExecLow = jest.fn<any>()
+                .mockResolvedValueOnce([[{ idUsuario: 2 }], []])
+                .mockResolvedValueOnce([[{ nextTicket: 107 }], []])
+                .mockResolvedValueOnce([[{ precio: '20.00' }], []])
+                .mockResolvedValueOnce([[{ nombre: 'Queso', precio: '15.00' }], []])
+                .mockResolvedValueOnce([{ insertId: 13 }, []])
+                .mockResolvedValueOnce([{ insertId: 23 }, []])
+                .mockResolvedValueOnce([[{
+                    idProd: 31,
+                    nombre: 'Plato',
+                    categoria: 'Antojito',
+                    precio: '80.00',
+                    stock: 0,
+                    controla_stock: 0,
+                    disponible: 1
+                }], []]);
+
+            const connLow = createMockConnection(mockExecLow);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(connLow as any);
+
+            const resLow = await request(app)
+                .post('/api/v1/ordenes')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({
+                    tipo_servicio: 'ParaLlevar',
+                    personas: [{
+                        pedidos: [{
+                            idProd: 31,
+                            cantidad: 1,
+                            variante_carne: 'Bisteck',
+                            precio_personalizado: 50
+                        }]
+                    }]
+                });
+
+            expect(resLow.status).toBe(400);
+            expect(connLow.rollback).toHaveBeenCalledTimes(1);
         });
 
         it('hace rollback si la mesa no existe (404), producto no existe (404), no disponible (400) o sin stock (400)', async () => {
@@ -357,6 +502,76 @@ describe('Pruebas de Integración - Módulo Órdenes (/api/v1/ordenes)', () => {
                 .set('Authorization', `Bearer ${trabajadorToken}`);
             expect(r200.status).toBe(200);
             expect(r200.body.estado).toBe('Cancelado');
+        });
+    });
+
+    describe('5. PATCH /api/v1/ordenes/:id/destino (Cambiar mesa o Para Llevar)', () => {
+        it('mueve una orden de Mesa a Para Llevar liberando la mesa original (200)', async () => {
+            const mockExec = jest.fn<any>()
+                .mockResolvedValueOnce([[{ idOrden: 10, idMesa: 4, tipo_servicio: 'Comedor', numero_ticket: null, estado: 'Pendiente' }], []])
+                .mockResolvedValueOnce([[{ nextTicket: 108 }], []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+            const conn = createMockConnection(mockExec);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(conn as any);
+
+            const res = await request(app)
+                .patch('/api/v1/ordenes/10/destino')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({ tipo_servicio: 'ParaLlevar' });
+
+            expect(res.status).toBe(200);
+            expect(res.body.tipo_servicio).toBe('ParaLlevar');
+            expect(res.body.numero_ticket).toBe(108);
+            expect(conn.commit).toHaveBeenCalledTimes(1);
+        });
+
+        it('mueve una orden de Mesa a otra Mesa libre y une órdenes si la mesa destino está ocupada (200)', async () => {
+            // Caso 1: Mesa libre
+            const mockExecLibre = jest.fn<any>()
+                .mockResolvedValueOnce([[{ idOrden: 11, idMesa: 2, tipo_servicio: 'Comedor', numero_ticket: null, estado: 'Servido' }], []])
+                .mockResolvedValueOnce([[{ idMesa: 5, numero_mesa: 5 }], []])
+                .mockResolvedValueOnce([[], []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+            const connLibre = createMockConnection(mockExecLibre);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(connLibre as any);
+
+            const resLibre = await request(app)
+                .patch('/api/v1/ordenes/11/destino')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({ tipo_servicio: 'Comedor', idMesa: 5 });
+
+            expect(resLibre.status).toBe(200);
+            expect(resLibre.body.idMesa).toBe(5);
+            expect(resLibre.body.merged).toBe(false);
+
+            // Caso 2: Mesa ocupada (merge)
+            const mockExecMerge = jest.fn<any>()
+                .mockResolvedValueOnce([[{ idOrden: 12, idMesa: 3, tipo_servicio: 'Comedor', numero_ticket: null, estado: 'Pendiente' }], []])
+                .mockResolvedValueOnce([[{ idMesa: 8, numero_mesa: 8 }], []])
+                .mockResolvedValueOnce([[{ idOrden: 7, estado: 'Servido' }], []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+                .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+            const connMerge = createMockConnection(mockExecMerge);
+            jest.spyOn(pool, 'getConnection').mockResolvedValueOnce(connMerge as any);
+
+            const resMerge = await request(app)
+                .patch('/api/v1/ordenes/12/destino')
+                .set('Authorization', `Bearer ${trabajadorToken}`)
+                .send({ tipo_servicio: 'Comedor', idMesa: 8 });
+
+            expect(resMerge.status).toBe(200);
+            expect(resMerge.body.idOrden).toBe(7);
+            expect(resMerge.body.merged).toBe(true);
+            expect(resMerge.body.estado).toBe('Pendiente');
         });
     });
 });

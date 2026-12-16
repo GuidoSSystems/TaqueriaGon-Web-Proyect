@@ -10,6 +10,7 @@ export class OrdenesRoutes {
         router.post('/', verifyToken, OrdenesController.create);
         router.post('/:id/cobrar', verifyToken, OrdenesController.cobrar);
         router.post('/:id/cancelar', verifyToken, OrdenesController.cancelar);
+        router.patch('/:id/destino', verifyToken, OrdenesController.cambiarDestino);
 
         return router;
     }

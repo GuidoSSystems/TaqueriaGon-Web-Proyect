@@ -1,4 +1,5 @@
 import type { OrdenActiva } from '../types/Mesas';
+import { formatMesaLabel } from './mesaLabel';
 
 function escapeHtml(text: string): string {
   return text
@@ -17,7 +18,7 @@ export function openTicketPdf(ticket: OrdenActiva): void {
 
   const tituloDestino =
     ticket.tipo_servicio === 'Comedor'
-      ? `Mesa ${String(ticket.numero_mesa ?? ticket.idMesa ?? '').padStart(2, '0')}`
+      ? formatMesaLabel(ticket.numero_mesa, ticket.idMesa)
       : `Para Llevar · Ficha #F-${ticket.numero_ticket ?? ticket.idOrden}`;
 
   const fecha = ticket.fecha_creacion
@@ -164,6 +165,7 @@ export function openTicketPdf(ticket: OrdenActiva): void {
         <div class="meta">
           <div>Orden #${ticket.idOrden} · ${escapeHtml(tituloDestino)}</div>
           <div>${escapeHtml(fecha)}</div>
+          ${ticket.metodo_pago ? `<div>Pago: <strong>${escapeHtml(ticket.metodo_pago)}</strong></div>` : ''}
         </div>
       </div>
 
@@ -174,6 +176,15 @@ export function openTicketPdf(ticket: OrdenActiva): void {
         <span>TOTAL</span>
         <span>$${Number(ticket.total).toFixed(2)}</span>
       </div>
+
+      ${
+        ticket.metodo_pago === 'Efectivo' && ticket.monto_recibido !== undefined
+          ? `<div class="meta" style="margin-top:8px;border-bottom:none;">
+              <div>Recibido: <strong>$${Number(ticket.monto_recibido).toFixed(2)}</strong></div>
+              <div>Cambio: <strong>$${Number(ticket.cambio ?? 0).toFixed(2)}</strong></div>
+            </div>`
+          : ''
+      }
 
       <div class="footer">¡Gracias por su preferencia!</div>
       <button class="print-btn" onclick="window.print()">Imprimir Ticket</button>

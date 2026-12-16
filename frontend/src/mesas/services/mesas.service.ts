@@ -29,10 +29,14 @@ export const getOrdenesActivas = async (): Promise<OrdenActiva[] | null> => {
 
 export const cobrarOrden = async (
   idOrden: number,
-  modo: 'todo' | 'solo_terminados' = 'todo'
+  modo: 'todo' | 'solo_terminados' = 'todo',
+  metodoPago: 'Efectivo' | 'Tarjeta' = 'Efectivo'
 ): Promise<OrdenActiva | null> => {
   try {
-    const response = await apiClient.post<OrdenActiva>(`/ordenes/${idOrden}/cobrar`, { modo });
+    const response = await apiClient.post<OrdenActiva>(`/ordenes/${idOrden}/cobrar`, {
+      modo,
+      metodo_pago: metodoPago,
+    });
     if (response.status === 200) {
       return response.data;
     }
@@ -60,5 +64,33 @@ export const liberarMesaEstado = async (idMesa: number): Promise<boolean> => {
   } catch (error) {
     console.error('Error al liberar mesa:', error);
     return false;
+  }
+};
+
+export interface CambiarDestinoResponse {
+  idOrden: number;
+  tipo_servicio: 'Comedor' | 'ParaLlevar';
+  idMesa: number | null;
+  numero_ticket: number | null;
+  estado: string;
+  merged: boolean;
+}
+
+export const cambiarDestinoOrden = async (
+  idOrden: number,
+  payload: { tipo_servicio: 'Comedor' | 'ParaLlevar'; idMesa?: number | null }
+): Promise<CambiarDestinoResponse | null> => {
+  try {
+    const response = await apiClient.patch<CambiarDestinoResponse>(
+      `/ordenes/${idOrden}/destino`,
+      payload
+    );
+    if (response.status === 200) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error al cambiar destino de orden:', error);
+    return null;
   }
 };

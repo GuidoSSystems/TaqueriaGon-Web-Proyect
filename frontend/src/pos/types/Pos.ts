@@ -2,7 +2,7 @@ export type NavTab = 'pos' | 'mesas' | 'cocina' | 'inventario' | 'corte' | 'fina
 
 export type TipoServicio = 'Comedor' | 'ParaLlevar';
 
-export type PosStep = 'qty' | 'product' | 'meat' | 'extras';
+export type PosStep = 'qty' | 'product' | 'meat' | 'price' | 'extras';
 
 export type ProductoInventario = {
   idProd: number;
@@ -29,6 +29,7 @@ export type ComandaItem = {
   name: string;
   variante_carne?: string;
   notas_extras?: string;
+  customPrice?: number;
   detail: string;
   price: number;
 };
@@ -38,6 +39,7 @@ export type ItemPedidoPayload = {
   cantidad: number;
   variante_carne?: string;
   notas_extras?: string;
+  precio_personalizado?: number;
 };
 
 export type PersonaOrdenPayload = {

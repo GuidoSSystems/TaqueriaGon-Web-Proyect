@@ -31,6 +31,9 @@ export type OrdenActiva = {
   prioridad: number;
   fecha_creacion: string;
   total: number;
+  metodo_pago?: 'Efectivo' | 'Tarjeta';
+  monto_recibido?: number;
+  cambio?: number;
   cancelledWithoutCharge?: boolean;
   personas: PersonaActiva[];
 };

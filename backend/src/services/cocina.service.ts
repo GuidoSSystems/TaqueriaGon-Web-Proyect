@@ -22,6 +22,7 @@ interface ColaRow extends RowDataPacket {
     producto: string;
     variante_carne: string | null;
     notas_extras: string | null;
+    precio: number;
     estado_pedido: string;
 }
 
@@ -57,6 +58,7 @@ export interface PedidoKDS {
     producto: string;
     variante_carne: string | null;
     notas_extras: string | null;
+    precio: number;
     estado: string;
 }
 
@@ -113,6 +115,7 @@ export class CocinaService {
                 COALESCE(p.producto, i.nombre) AS producto,
                 p.variante_carne,
                 p.notas_extras,
+                p.precio,
                 p.estado AS estado_pedido
              FROM ordenes o
              LEFT JOIN mesas m ON o.idMesa = m.idMesa
@@ -161,6 +164,7 @@ export class CocinaService {
                 producto: row.producto,
                 variante_carne: row.variante_carne,
                 notas_extras: row.notas_extras,
+                precio: Number(row.precio ?? 0),
                 estado: row.estado_pedido
             });
         }

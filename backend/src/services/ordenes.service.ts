@@ -1,6 +1,6 @@
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { pool } from '../database/connection';
-import { CrearOrdenDTO } from '../dtos/ordenes.dto';
+import { CambiarDestinoOrdenDTO, CrearOrdenDTO } from '../dtos/ordenes.dto';
 import { HttpError } from '../errors/http.error';
 
 interface InventarioRow extends RowDataPacket {
@@ -66,20 +66,42 @@ export class OrdenesService {
                 'SELECT nombre, precio FROM inventario WHERE LOWER(categoria) = "extra" AND disponible = 1'
             );
 
-            const [ordenResult] = await connection.execute<ResultSetHeader>(
-                'INSERT INTO ordenes (idMesa, idUsuario, tipo_servicio, numero_ticket, complementos_llevar, estado, prioridad) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [
-                    dto.tipo_servicio === 'Comedor' ? dto.idMesa ?? null : null,
-                    idUsuario,
-                    dto.tipo_servicio,
-                    numeroTicket,
-                    dto.tipo_servicio === 'ParaLlevar' ? dto.complementos_llevar ?? null : null,
-                    'Pendiente',
-                    dto.prioridad ?? 0,
-                ]
-            );
+            let idOrden: number;
+            let existingOrdenId: number | null = null;
 
-            const idOrden = ordenResult.insertId;
+            if (dto.tipo_servicio === 'Comedor' && dto.idMesa) {
+                const [existingRows] = await connection.execute<RowDataPacket[]>(
+                    `SELECT idOrden FROM ordenes
+                     WHERE tipo_servicio = 'Comedor' AND idMesa = ? AND estado IN ('Pendiente', 'Servido')
+                     ORDER BY idOrden ASC LIMIT 1 FOR UPDATE`,
+                    [dto.idMesa]
+                );
+                if (existingRows.length > 0) {
+                    existingOrdenId = Number(existingRows[0].idOrden);
+                }
+            }
+
+            if (existingOrdenId !== null) {
+                idOrden = existingOrdenId;
+                await connection.execute(
+                    `UPDATE ordenes SET estado = 'Pendiente' WHERE idOrden = ?`,
+                    [idOrden]
+                );
+            } else {
+                const [ordenResult] = await connection.execute<ResultSetHeader>(
+                    'INSERT INTO ordenes (idMesa, idUsuario, tipo_servicio, numero_ticket, complementos_llevar, estado, prioridad) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        dto.tipo_servicio === 'Comedor' ? dto.idMesa ?? null : null,
+                        idUsuario,
+                        dto.tipo_servicio,
+                        numeroTicket,
+                        dto.tipo_servicio === 'ParaLlevar' ? dto.complementos_llevar ?? null : null,
+                        'Pendiente',
+                        dto.prioridad ?? 0,
+                    ]
+                );
+                idOrden = ordenResult.insertId;
+            }
 
             if (dto.tipo_servicio === 'Comedor' && dto.idMesa) {
                 await connection.execute(
@@ -115,6 +137,20 @@ export class OrdenesService {
                     }
 
                     let precioUnitario = Number(prod.precio);
+
+                    // Si es Plato y se indicó precio personalizado, validar mínimo de inventario (sin máximo)
+                    if (
+                        prod.nombre.toLowerCase().includes('plato') &&
+                        item.precio_personalizado !== undefined
+                    ) {
+                        if (item.precio_personalizado < precioUnitario) {
+                            throw new HttpError(
+                                400,
+                                `El precio mínimo para ${prod.nombre} es $${precioUnitario.toFixed(2)}`
+                            );
+                        }
+                        precioUnitario = item.precio_personalizado;
+                    }
 
                     // Si es Hamburguesa y lleva carne de taco extra, sumar precio de 1 taco de la DB
                     if (
@@ -246,7 +282,8 @@ export class OrdenesService {
     static async cobrar(
         idOrden: number,
         nombreUsuario?: string,
-        modo: 'todo' | 'solo_terminados' = 'todo'
+        modo: 'todo' | 'solo_terminados' = 'todo',
+        metodoPago: 'Efectivo' | 'Tarjeta' = 'Efectivo'
     ) {
         const connection = await pool.getConnection();
 
@@ -368,10 +405,12 @@ export class OrdenesService {
 
             const categoria =
                 orden.tipo_servicio === 'Comedor' ? 'Venta Comedor' : 'Venta Para Llevar';
+            const mesaNum = orden.numero_mesa ?? orden.idMesa;
+            const mesaNombre = mesaNum === 14 ? 'A' : mesaNum === 15 ? 'B' : mesaNum;
             const detalle =
                 orden.tipo_servicio === 'Comedor'
-                    ? `Cobro comanda Mesa ${orden.numero_mesa ?? orden.idMesa}`
-                    : `Cobro Ficha #${orden.numero_ticket ?? idOrden}`;
+                    ? `Cobro comanda Mesa ${mesaNombre} (${metodoPago})`
+                    : `Cobro Ficha #${orden.numero_ticket ?? idOrden} (${metodoPago})`;
 
             await connection.execute(
                 'INSERT INTO finanzas (idOrden, idUsuario, tipo, categoria, monto, detalle) VALUES (?, ?, ?, ?, ?, ?)',
@@ -383,6 +422,7 @@ export class OrdenesService {
             return {
                 ...orden,
                 estado: 'Pagado',
+                metodo_pago: metodoPago,
                 cancelledWithoutCharge: false,
                 total,
                 personas,
@@ -429,6 +469,166 @@ export class OrdenesService {
 
             await connection.commit();
             return { idOrden, estado: 'Cancelado' };
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
+    }
+
+    static async cambiarDestino(idOrden: number, dto: CambiarDestinoOrdenDTO) {
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            const [ordenRows] = await connection.execute<RowDataPacket[]>(
+                'SELECT idOrden, idMesa, tipo_servicio, numero_ticket, estado FROM ordenes WHERE idOrden = ? FOR UPDATE',
+                [idOrden]
+            );
+
+            if (ordenRows.length === 0) {
+                throw new HttpError(404, 'Orden no encontrada');
+            }
+
+            const orden = ordenRows[0];
+            if (orden.estado === 'Pagado' || orden.estado === 'Cancelado') {
+                throw new HttpError(400, `No se puede mover una orden en estado ${orden.estado}`);
+            }
+
+            const oldMesaId: number | null =
+                orden.tipo_servicio === 'Comedor' && orden.idMesa ? Number(orden.idMesa) : null;
+
+            if (dto.tipo_servicio === 'ParaLlevar') {
+                if (orden.tipo_servicio === 'ParaLlevar') {
+                    await connection.commit();
+                    return {
+                        idOrden,
+                        tipo_servicio: 'ParaLlevar',
+                        idMesa: null,
+                        numero_ticket: orden.numero_ticket,
+                        estado: orden.estado,
+                        merged: false,
+                    };
+                }
+
+                const [ticketRows] = await connection.execute<RowDataPacket[]>(
+                    'SELECT COALESCE(MAX(numero_ticket), 100) + 1 AS nextTicket FROM ordenes WHERE tipo_servicio = "ParaLlevar"'
+                );
+                const numeroTicket = Number(ticketRows[0]?.nextTicket || 101);
+
+                await connection.execute(
+                    `UPDATE ordenes
+                     SET tipo_servicio = 'ParaLlevar', idMesa = NULL, numero_ticket = ?
+                     WHERE idOrden = ?`,
+                    [numeroTicket, idOrden]
+                );
+
+                if (oldMesaId !== null) {
+                    await connection.execute(
+                        `UPDATE mesas SET estado = 'Libre' WHERE idMesa = ?`,
+                        [oldMesaId]
+                    );
+                }
+
+                await connection.commit();
+                return {
+                    idOrden,
+                    tipo_servicio: 'ParaLlevar',
+                    idMesa: null,
+                    numero_ticket: numeroTicket,
+                    estado: orden.estado,
+                    merged: false,
+                };
+            }
+
+            // Destino: Comedor (cambiar de mesa o pasar de Para Llevar a mesa)
+            const targetMesaId = Number(dto.idMesa);
+            const [mesaRows] = await connection.execute<RowDataPacket[]>(
+                'SELECT idMesa, numero_mesa FROM mesas WHERE idMesa = ? FOR UPDATE',
+                [targetMesaId]
+            );
+
+            if (mesaRows.length === 0) {
+                throw new HttpError(404, 'Mesa destino no encontrada');
+            }
+
+            if (orden.tipo_servicio === 'Comedor' && oldMesaId === targetMesaId) {
+                await connection.commit();
+                return {
+                    idOrden,
+                    tipo_servicio: 'Comedor',
+                    idMesa: targetMesaId,
+                    numero_ticket: null,
+                    estado: orden.estado,
+                    merged: false,
+                };
+            }
+
+            const [existingTargetRows] = await connection.execute<RowDataPacket[]>(
+                `SELECT idOrden, estado FROM ordenes
+                 WHERE tipo_servicio = 'Comedor' AND idMesa = ? AND idOrden <> ? AND estado IN ('Pendiente', 'Servido')
+                 ORDER BY idOrden ASC LIMIT 1 FOR UPDATE`,
+                [targetMesaId, idOrden]
+            );
+
+            let finalOrdenId = idOrden;
+            let finalEstado: string = orden.estado;
+            let merged = false;
+
+            if (existingTargetRows.length > 0) {
+                const targetOrden = existingTargetRows[0];
+                finalOrdenId = Number(targetOrden.idOrden);
+                merged = true;
+
+                await connection.execute(
+                    'UPDATE personas SET idOrden = ? WHERE idOrden = ?',
+                    [finalOrdenId, idOrden]
+                );
+
+                if (orden.estado === 'Pendiente' || targetOrden.estado === 'Pendiente') {
+                    finalEstado = 'Pendiente';
+                    await connection.execute(
+                        `UPDATE ordenes SET estado = 'Pendiente' WHERE idOrden = ?`,
+                        [finalOrdenId]
+                    );
+                } else {
+                    finalEstado = targetOrden.estado;
+                }
+
+                await connection.execute('DELETE FROM ordenes WHERE idOrden = ?', [idOrden]);
+            } else {
+                await connection.execute(
+                    `UPDATE ordenes
+                     SET tipo_servicio = 'Comedor', idMesa = ?, numero_ticket = NULL, complementos_llevar = NULL
+                     WHERE idOrden = ?`,
+                    [targetMesaId, idOrden]
+                );
+            }
+
+            const nuevoEstadoMesa = finalEstado === 'Pendiente' ? 'Esperando' : 'Atendida';
+            await connection.execute(
+                'UPDATE mesas SET estado = ? WHERE idMesa = ?',
+                [nuevoEstadoMesa, targetMesaId]
+            );
+
+            if (oldMesaId !== null && oldMesaId !== targetMesaId) {
+                await connection.execute(
+                    `UPDATE mesas SET estado = 'Libre' WHERE idMesa = ?`,
+                    [oldMesaId]
+                );
+            }
+
+            await connection.commit();
+            return {
+                idOrden: finalOrdenId,
+                tipo_servicio: 'Comedor',
+                idMesa: targetMesaId,
+                numero_ticket: null,
+                estado: finalEstado,
+                merged,
+            };
         } catch (err) {
             await connection.rollback();
             throw err;
