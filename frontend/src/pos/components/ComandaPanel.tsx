@@ -1,4 +1,5 @@
 import type { ComandaItem, Mesa, TipoServicio } from '../types/Pos';
+import { formatMesaLabel } from '../../mesas/utils/mesaLabel';
 
 export const TAKEAWAY_OPTIONS = [
   'Pepinos y limones',
@@ -50,8 +51,8 @@ export const ComandaPanel = ({
   const grandTotal = items.reduce((sum, item) => sum + item.qty * item.price, 0);
   const selectedMesa = mesas.find((m) => m.idMesa === selectedMesaId);
   const mesaLabel = selectedMesa
-    ? `Mesa ${String(selectedMesa.numero_mesa).padStart(2, '0')}`
-    : `Mesa ${String(selectedMesaId).padStart(2, '0')}`;
+    ? formatMesaLabel(selectedMesa.numero_mesa)
+    : formatMesaLabel(selectedMesaId);
 
   return (
     <aside className="comanda-panel">
@@ -95,7 +96,7 @@ export const ComandaPanel = ({
             >
               {mesas.map((m) => (
                 <option key={m.idMesa} value={m.idMesa}>
-                  Mesa {String(m.numero_mesa).padStart(2, '0')} ({m.estado})
+                  {formatMesaLabel(m.numero_mesa)} ({m.estado})
                 </option>
               ))}
             </select>

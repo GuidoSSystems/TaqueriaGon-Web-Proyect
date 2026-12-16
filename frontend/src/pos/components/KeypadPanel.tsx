@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PosStep } from '../types/Pos';
 
-export type ProductKind = 'antojito' | 'hamburguesa' | 'hotdog' | 'bebida';
+export type ProductKind = 'antojito' | 'plato' | 'hamburguesa' | 'hotdog' | 'bebida';
 
 export interface DrinkFlavorOption {
   idProd: number;
@@ -31,6 +31,8 @@ interface KeypadPanelProps {
   meat2: string;
   selectedDrink: DrinkFlavorOption | null;
   mixMode: boolean;
+  customPrice: string;
+  priceError: string;
   extras: string[];
   extraBurgerQty: number;
   activePerson: number;
@@ -46,6 +48,7 @@ interface KeypadPanelProps {
   onSelectProduct: (prod: PosProductOption) => void;
   onSelectMeat: (meat: string, isMix: boolean) => void;
   onSelectDrink: (flavor: DrinkFlavorOption) => void;
+  onChangeCustomPrice: (price: string) => void;
   onToggleExtra: (extra: string) => void;
   onChangeExtraBurgerQty: (count: number) => void;
 }
@@ -91,6 +94,8 @@ export const KeypadPanel = ({
   meat2,
   selectedDrink,
   mixMode,
+  customPrice,
+  priceError,
   extras,
   extraBurgerQty,
   activePerson,
@@ -106,6 +111,7 @@ export const KeypadPanel = ({
   onSelectProduct,
   onSelectMeat,
   onSelectDrink,
+  onChangeCustomPrice,
   onToggleExtra,
   onChangeExtraBurgerQty,
 }: KeypadPanelProps) => {
@@ -113,8 +119,10 @@ export const KeypadPanel = ({
 
   const kind: ProductKind = selectedProduct?.kind ?? 'antojito';
   const isDrink = kind === 'bebida';
+  const isPlato = kind === 'plato';
   const isHamburguesa = kind === 'hamburguesa';
   const isHotdog = kind === 'hotdog';
+  const platoMinPrice = selectedProduct?.price ?? 80;
 
   const visibleSteps: { id: PosStep; label: string }[] = isDrink
     ? [
@@ -128,15 +136,23 @@ export const KeypadPanel = ({
           { id: 'product', label: '2. Producto' },
           { id: 'extras', label: '3. Ingredientes' },
         ]
-      : [
-          { id: 'qty', label: '1. Cantidad' },
-          { id: 'product', label: '2. Producto' },
-          { id: 'meat', label: '3. Carne' },
-          { id: 'extras', label: isHamburguesa ? '4. Ingredientes' : '4. Extras' },
-        ];
+      : isPlato
+        ? [
+            { id: 'qty', label: '1. Cantidad' },
+            { id: 'product', label: '2. Producto' },
+            { id: 'meat', label: '3. Carne' },
+            { id: 'price', label: '4. Precio' },
+            { id: 'extras', label: '5. Extras' },
+          ]
+        : [
+            { id: 'qty', label: '1. Cantidad' },
+            { id: 'product', label: '2. Producto' },
+            { id: 'meat', label: '3. Carne' },
+            { id: 'extras', label: isHamburguesa ? '4. Ingredientes' : '4. Extras' },
+          ];
 
   const getPrompt = (): string => {
-    if (step === 'qty') return '1. Anota la cantidad y presiona =';
+    if (step === 'qty') return '1. Anota la cantidad (máx. 1000) y presiona =';
     if (step === 'product') return '2. Selecciona el producto o bebida y presiona =';
     if (step === 'meat') {
       if (isDrink) return '3. Elige el sabor o tipo de bebida y presiona =';
@@ -146,6 +162,12 @@ export const KeypadPanel = ({
       return mixMode
         ? '3. Selecciona la segunda carne (Mixto)'
         : '3. Elige la carne (o Mixto ½) y presiona =';
+    }
+    if (step === 'price') {
+      return `4. Indica el precio del plato (mínimo $${platoMinPrice}, sin máximo) y presiona =`;
+    }
+    if (isPlato) {
+      return '5. ¿Con queso (+$15)? Selecciónalo o presiona = para agregar';
     }
     if (isHotdog || isHamburguesa) {
       return 'Selecciona ingredientes o extras y presiona = para agregar';
@@ -162,7 +184,11 @@ export const KeypadPanel = ({
     }
     if (step === 'meat') {
       if (isDrink) return '= Agregar Bebida';
+      if (isPlato) return '= Elegir Precio';
       if (isHamburguesa) return '= Elegir Ingredientes';
+      return '= Elegir Extras';
+    }
+    if (step === 'price') {
       return '= Elegir Extras';
     }
     return '= Agregar a Comanda';
@@ -179,18 +205,34 @@ export const KeypadPanel = ({
         ? ` · ${meat1}/${meat2}`
         : ` · ${meat1}`
       : '';
+  const priceStr = isPlato && customPrice ? ` · $${customPrice}` : '';
 
-  const baseExtras = isHotdog
-    ? HOTDOG_EXTRAS
-    : isHamburguesa
-      ? HAMBURGUESA_EXTRAS
-      : ANTOJITO_EXTRAS;
+  const baseExtras = isPlato
+    ? []
+    : isHotdog
+      ? HOTDOG_EXTRAS
+      : isHamburguesa
+        ? HAMBURGUESA_EXTRAS
+        : ANTOJITO_EXTRAS;
 
   const filteredDbExtras = dbExtras.filter((ext) => {
+    if (isPlato) {
+      return ext.label.toLowerCase().includes('queso');
+    }
     const isBurgerPatty = ext.label.toLowerCase().includes('hamburguesa');
     if (isBurgerPatty) return isHamburguesa;
     return true;
   });
+
+  const platoPresets = Array.from(
+    new Set([platoMinPrice, 100, 120, 150, 200].filter((v) => v >= platoMinPrice))
+  ).sort((a, b) => a - b);
+
+  const handleBumpPlatoPrice = (delta: number) => {
+    const current = parseFloat(customPrice);
+    const base = Number.isFinite(current) && current >= platoMinPrice ? current : platoMinPrice;
+    onChangeCustomPrice(String(base + delta));
+  };
 
   const burgerExtraItem = dbExtras.find((ext) =>
     ext.label.toLowerCase().includes('hamburguesa')
@@ -239,7 +281,7 @@ export const KeypadPanel = ({
       <div className="calc-display">
         <div className="calc-info">
           <span className="calc-prompt">{getPrompt()}</span>
-          <div className="calc-preview">{`${qStr} × ${pStr}${mStr}`}</div>
+          <div className="calc-preview">{`${qStr} × ${pStr}${mStr}${priceStr}`}</div>
         </div>
         <div className="person-indicator">
           <span>Agregando a</span>
@@ -305,7 +347,9 @@ export const KeypadPanel = ({
                 }}
               >
                 <span>{p.label}</span>
-                <span className="option-price">${p.price}</span>
+                <span className="option-price">
+                  {p.kind === 'plato' ? `Desde $${p.price}` : `$${p.price}`}
+                </span>
               </button>
             ))}
 
@@ -370,6 +414,63 @@ export const KeypadPanel = ({
                 </button>
               );
             })}
+
+          {step === 'price' && isPlato && (
+            <div className="plato-price-box">
+              <div className="plato-price-input-row">
+                <span className="plato-currency">$</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={platoMinPrice}
+                  step="1"
+                  className="plato-price-input"
+                  value={customPrice}
+                  onChange={(e) => onChangeCustomPrice(e.target.value)}
+                  placeholder={String(platoMinPrice)}
+                  aria-label="Precio del plato"
+                />
+              </div>
+
+              <span className="plato-price-hint">
+                Mínimo ${platoMinPrice} · Sin máximo
+              </span>
+
+              {priceError && (
+                <div className="plato-price-error" role="alert">
+                  {priceError}
+                </div>
+              )}
+
+              <div className="plato-presets-row">
+                {platoPresets.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    className={`plato-preset-btn ${
+                      Number(customPrice) === amount ? 'active' : ''
+                    }`}
+                    onClick={() => onChangeCustomPrice(String(amount))}
+                  >
+                    ${amount}
+                  </button>
+                ))}
+              </div>
+
+              <div className="plato-bumps-row">
+                {[10, 20, 50].map((delta) => (
+                  <button
+                    key={delta}
+                    type="button"
+                    className="plato-bump-btn"
+                    onClick={() => handleBumpPlatoPrice(delta)}
+                  >
+                    +${delta}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {step === 'extras' && (
             <>

@@ -37,7 +37,8 @@ export class OrdenesController {
                 return;
             }
             const modo = req.body?.modo === 'solo_terminados' ? 'solo_terminados' : 'todo';
-            const ticket = await OrdenesService.cobrar(idOrden, req.user?.usuario, modo);
+            const metodoPago = req.body?.metodo_pago === 'Tarjeta' ? 'Tarjeta' : 'Efectivo';
+            const ticket = await OrdenesService.cobrar(idOrden, req.user?.usuario, modo, metodoPago);
             res.status(200).json(ticket);
         } catch (err) {
             if (err instanceof HttpError) {
@@ -65,6 +66,26 @@ export class OrdenesController {
             }
             console.error('[Ordenes] Error al cancelar orden:', err);
             res.status(500).json({ error: 'Error interno al cancelar la orden' });
+        }
+    }
+
+    static async cambiarDestino(req: Request, res: Response): Promise<void> {
+        try {
+            const idOrden = Number(req.params.id);
+            if (!Number.isInteger(idOrden) || idOrden <= 0) {
+                res.status(400).json({ error: 'ID de orden no válido' });
+                return;
+            }
+            const dto = OrdenesValidator.validateCambiarDestino(req.body);
+            const result = await OrdenesService.cambiarDestino(idOrden, dto);
+            res.status(200).json(result);
+        } catch (err) {
+            if (err instanceof HttpError) {
+                res.status(err.status).json({ error: err.message });
+                return;
+            }
+            console.error('[Ordenes] Error al cambiar destino de orden:', err);
+            res.status(500).json({ error: 'Error interno al cambiar destino de la orden' });
         }
     }
 }

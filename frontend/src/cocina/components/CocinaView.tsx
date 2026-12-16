@@ -7,6 +7,7 @@ import {
 import type { OrdenKDS, PedidoKDS } from '../types/Cocina';
 import './CocinaView.css';
 import { Button } from '../../components/atoms/Button';
+import { formatMesaLabel } from '../../mesas/utils/mesaLabel';
 
 
 type FiltroServicio = 'Todos' | 'Comedor' | 'ParaLlevar';
@@ -41,14 +42,27 @@ const formatDestino = (orden: OrdenKDS): string => {
     const ticket = orden.numero_ticket ?? orden.idOrden;
     return `Ficha #F-${ticket} · Para Llevar`;
   }
-  const mesaNum = String(orden.numero_mesa ?? orden.idMesa ?? 0).padStart(2, '0');
-  return `Mesa ${mesaNum}`;
+  return formatMesaLabel(orden.numero_mesa, orden.idMesa);
+};
+
+const getMontoPlato = (pedido: PedidoKDS): number | null => {
+  if (!pedido.producto.toLowerCase().includes('plato')) return null;
+  if (!pedido.precio || pedido.cantidad <= 0) return null;
+  const precioUnitario = Number(pedido.precio) / pedido.cantidad;
+  const tieneQueso = (pedido.notas_extras || '').toLowerCase().includes('+queso');
+  return tieneQueso ? Math.max(0, precioUnitario - 15) : precioUnitario;
+};
+
+const formatMonto = (monto: number): string => {
+  return Number.isInteger(monto) ? String(monto) : monto.toFixed(2);
 };
 
 const formatTextoPedido = (pedido: PedidoKDS): string => {
+  const montoPlato = getMontoPlato(pedido);
+  const montoStr = montoPlato !== null ? ` de $${formatMonto(montoPlato)}` : '';
   const carne = pedido.variante_carne ? ` de ${pedido.variante_carne}` : '';
   const notas = pedido.notas_extras ? ` (${pedido.notas_extras})` : '';
-  return `${pedido.cantidad}× ${pedido.producto}${carne}${notas}`;
+  return `${pedido.cantidad}× ${pedido.producto}${montoStr}${carne}${notas}`;
 };
 
 const formatBadgeCantidad = (item: ResumenItem): string => {
@@ -196,9 +210,11 @@ export const CocinaView = () => {
       for (const persona of orden.personas) {
         for (const pedido of persona.pedidos) {
           if (pedido.estado === 'Terminado') continue;
+          const montoPlato = getMontoPlato(pedido);
+          const montoStr = montoPlato !== null ? ` de $${formatMonto(montoPlato)}` : '';
           const label = pedido.variante_carne
-            ? `${pedido.producto} de ${pedido.variante_carne}`
-            : pedido.producto;
+            ? `${pedido.producto}${montoStr} de ${pedido.variante_carne}`
+            : `${pedido.producto}${montoStr}`;
           const key = label.toLowerCase();
           const existente = mapa.get(key);
 

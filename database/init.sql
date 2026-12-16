@@ -106,11 +106,12 @@ INSERT IGNORE INTO `usuarios` (`idUsuario`, `usuario`, `password`, `rol`, `activ
 (1, 'Admin', '$2b$10$scaX3s5tBHlvmO9wuT.kxON6q/4rPsPNlZVWCUDXkY4XSJHpBJAJe', 'Administrador', 1),
 (2, 'juan', '$2b$10$Bv2lzqrj5.CHQVyNMJgH5OlY8.GbqcDXGD.0bl0m2yg.cCLp4xA52', 'trabajador', 1);
 
--- Mesas físicas
+-- Mesas físicas (1-13, 14 = Mesa A, 15 = Mesa B)
 INSERT IGNORE INTO `mesas` (`idMesa`, `numero_mesa`, `estado`) VALUES
-(1, 1, 'Atendida'), (2, 2, 'Atendida'), (3, 3, 'Libre'), (4, 4, 'Libre'), 
-(5, 5, 'Libre'), (6, 6, 'Atendida'), (7, 7, 'Atendida'), (8, 8, 'Atendida'), 
-(9, 9, 'Libre'), (10, 10, 'Libre'), (11, 11, 'Libre'), (12, 12, 'Libre');
+(1, 1, 'Libre'), (2, 2, 'Libre'), (3, 3, 'Libre'), (4, 4, 'Libre'),
+(5, 5, 'Libre'), (6, 6, 'Libre'), (7, 7, 'Libre'), (8, 8, 'Libre'),
+(9, 9, 'Libre'), (10, 10, 'Libre'), (11, 11, 'Libre'), (12, 12, 'Libre'),
+(13, 13, 'Libre'), (14, 14, 'Libre'), (15, 15, 'Libre');
 
 -- Catálogo de Inventario
 INSERT IGNORE INTO `inventario` (`idProd`, `nombre`, `categoria`, `precio`, `stock`, `controla_stock`, `disponible`) VALUES
@@ -143,33 +144,5 @@ INSERT IGNORE INTO `inventario` (`idProd`, `nombre`, `categoria`, `precio`, `sto
 (27, 'Mango medioL', 'Bebida', 35.00, 50, 1, 1),
 (28, 'Horchata medioL', 'Bebida', 35.00, 30, 1, 1),
 (29, 'Queso', 'Extra', 15.00, 0, 0, 1),
-(30, 'Carne Hamburguesa', 'Extra', 25.00, 0, 0, 1);
-
--- Órdenes activas (ejemplo: Comedor y Para Llevar)
-INSERT IGNORE INTO `ordenes` (`idOrden`, `idMesa`, `idUsuario`, `tipo_servicio`, `numero_ticket`, `estado`) VALUES
-(1, 1, 2, 'Comedor', NULL, 'Servido'),
-(2, 2, 2, 'Comedor', NULL, 'Servido'),
-(3, 6, 2, 'Comedor', NULL, 'Pendiente'),
-(4, NULL, 2, 'ParaLlevar', 101, 'Pendiente');
-
--- Personas en comanda
-INSERT IGNORE INTO `personas` (`idPersona`, `idOrden`, `nombre`, `estado`) VALUES
-(1, 1, 'Persona 1', 'Completado'),
-(2, 1, 'Persona 2', 'Completado'),
-(3, 2, 'Persona 1', 'Completado'),
-(4, 3, 'Persona 1', 'Pendiente'),
-(5, 4, 'Cliente Mostrador', 'Pendiente');
-
--- Pedidos detallados vinculados a Inventario
-INSERT IGNORE INTO `pedidos` (`idPedido`, `idPersona`, `idProd`, `cantidad`, `producto`, `variante_carne`, `notas_extras`, `precio`, `estado`) VALUES
-(1, 1, 1, 4, 'Tacos', 'Pastor', 'Con todo', 80.00, 'Terminado'),
-(2, 1, 14, 1, 'Coca Vidrio 600ml', NULL, NULL, 35.00, 'Terminado'),
-(3, 2, 2, 1, 'Tortas', 'Bisteck', 'Sin cebolla', 55.00, 'Terminado'),
-(4, 3, 3, 2, 'Quesadillas', 'Chorizo', NULL, 110.00, 'Terminado'),
-(5, 4, 1, 5, 'Tacos', 'Pastor', 'Sin verdura', 100.00, 'Pendiente'),
-(6, 5, 4, 1, 'Burros', 'Bisteck', 'Extra queso', 75.00, 'Pendiente');
-
--- Finanzas históricas
-INSERT IGNORE INTO `finanzas` (`idTransaccion`, `idOrden`, `idUsuario`, `tipo`, `categoria`, `monto`, `detalle`, `fecha`) VALUES
-(1, 1, 1, 'INGRESO', 'Venta Comedor', 115.00, 'Cobro comanda Mesa 1', '2026-10-28 14:30:00'),
-(2, NULL, 1, 'GASTO', 'Servicios (Luz, Agua)', -66.00, 'Pago de servicio de agua', '2026-10-28 15:00:00');
+(30, 'Carne Hamburguesa', 'Extra', 25.00, 0, 0, 1),
+(31, 'Plato', 'Antojito', 80.00, 0, 0, 1);
