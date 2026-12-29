@@ -75,6 +75,20 @@ export class FinanzasController {
         }
     }
 
+    static async eliminar(req: Request, res: Response): Promise<void> {
+        try {
+            const idTransaccion = Number(req.params.id);
+            if (!Number.isInteger(idTransaccion) || idTransaccion <= 0) {
+                res.status(400).json({ error: 'ID de transacción no válido' });
+                return;
+            }
+            const result = await FinanzasService.eliminar(idTransaccion);
+            res.status(200).json(result);
+        } catch (error) {
+            FinanzasController.handleError(error, res, 'eliminar transacción');
+        }
+    }
+
     private static handleError(err: unknown, res: Response, accion: string): void {
         if (err instanceof HttpError) {
             res.status(err.status).json({ error: err.message });

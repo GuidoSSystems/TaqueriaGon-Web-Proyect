@@ -17,6 +17,9 @@ export type ProductoInventario = {
   controla_stock: number;
   disponible: number;
   tiempo_estimado_min: number;
+  lleva_carne?: number;
+  lleva_extras?: number;
+  subcategoria?: string | null;
 };
 
 export type CrearProductoPayload = {
@@ -27,6 +30,9 @@ export type CrearProductoPayload = {
   controla_stock?: number;
   disponible?: number;
   tiempo_estimado_min?: number;
+  lleva_carne?: number;
+  lleva_extras?: number;
+  subcategoria?: string | null;
 };
 
 export type ActualizarProductoPayload = Partial<CrearProductoPayload>;

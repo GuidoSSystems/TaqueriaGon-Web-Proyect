@@ -17,6 +17,7 @@ export class FinanzasRoutes {
         router.post('/gastos', FinanzasController.registrarGasto);
         router.post('/gasto', FinanzasController.registrarGasto);
         router.post('/ingresos', FinanzasController.registrarIngreso);
+        router.delete('/:id', FinanzasController.eliminar);
 
         return router;
     }

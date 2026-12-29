@@ -1,6 +1,21 @@
 import axios from 'axios';
 import { apiClient } from '../../api/axios';
-import type { AuthUser, LoginPayload, LoginResponse } from '../types/Auth';
+import type { AuthUser, LoginPayload, LoginResponse, Rol } from '../types/Auth';
+
+export interface ManagedUser {
+  idUsuario: number;
+  usuario: string;
+  rol: Rol;
+  activo: number;
+}
+
+function extractAuthError(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const serverMsg = (err.response?.data as { error?: string } | undefined)?.error;
+    if (serverMsg) return serverMsg;
+  }
+  return fallback;
+}
 
 export const loginRequest = async (
   payload: LoginPayload
@@ -58,5 +73,65 @@ export const logoutRequest = async (): Promise<void> => {
     await apiClient.post('/auth/logout');
   } catch {
     // Limpiar sesión local aunque falle la petición
+  }
+};
+
+export const changePasswordRequest = async (
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; error: string | null }> => {
+  try {
+    await apiClient.patch('/auth/password', { currentPassword, newPassword });
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: extractAuthError(err, 'No se pudo cambiar la contraseña.') };
+  }
+};
+
+export const registerUserRequest = async (
+  usuario: string,
+  password: string,
+  rol: Rol
+): Promise<{ ok: boolean; error: string | null }> => {
+  try {
+    await apiClient.post('/auth/register', { usuario, password, rol });
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: extractAuthError(err, 'No se pudo crear el usuario.') };
+  }
+};
+
+export const listUsersRequest = async (): Promise<{
+  data: ManagedUser[] | null;
+  error: string | null;
+}> => {
+  try {
+    const res = await apiClient.get<ManagedUser[]>('/auth/users');
+    return { data: res.data, error: null };
+  } catch (err) {
+    return { data: null, error: extractAuthError(err, 'No se pudieron cargar los usuarios.') };
+  }
+};
+
+export const updateUserRequest = async (
+  idUsuario: number,
+  payload: { usuario?: string; rol?: Rol }
+): Promise<{ ok: boolean; error: string | null }> => {
+  try {
+    await apiClient.put(`/auth/users/${idUsuario}`, payload);
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: extractAuthError(err, 'No se pudo actualizar el usuario.') };
+  }
+};
+
+export const deleteUserRequest = async (
+  idUsuario: number
+): Promise<{ ok: boolean; error: string | null }> => {
+  try {
+    await apiClient.delete(`/auth/users/${idUsuario}`);
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: extractAuthError(err, 'No se pudo eliminar el usuario.') };
   }
 };

@@ -1,4 +1,4 @@
-export type TipoServicio = 'Comedor' | 'ParaLlevar';
+export type TipoServicio = 'Comedor' | 'ParaLlevar' | 'Telefono';
 export type EstadoOrden = 'Pendiente' | 'Servido' | 'Pagado' | 'Cancelado';
 export type EstadoPersona = 'Pendiente' | 'Completado';
 export type EstadoPedidoItem = 'Pendiente' | 'Terminado';
@@ -29,8 +29,12 @@ export interface Orden {
     idUsuario?: number | null;
     tipo_servicio: TipoServicio;
     numero_ticket?: number | null;
+    nombre_cliente?: string | null;
     complementos_llevar?: string | null;
     estado: EstadoOrden;
+    pagado?: number;
+    metodo_pago?: string | null;
+    entregado?: number;
     prioridad: number;
     fecha_creacion: Date | string;
     personas?: PersonaComanda[];

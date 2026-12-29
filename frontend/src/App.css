@@ -9,6 +9,18 @@ body {
   box-sizing: border-box;
 }
 
+button,
+a,
+input,
+select,
+textarea,
+.pos-option-card,
+.mesa-card,
+.circle-btn,
+.kds-item-btn {
+  touch-action: manipulation;
+}
+
 a {
   text-decoration: none;
   color: inherit;
@@ -62,4 +74,798 @@ ul {
   height: 1em;
   line-height: 1;
   vertical-align: middle;
+}
+
+
+/* --- Modo Oscuro Inteligente y de Alto Contraste (Auditoria Completa) --- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] .app-shell,
+html[data-theme="dark"] .kds-page,
+html[data-theme="dark"] .pos-main,
+html[data-theme="dark"] .mesas-main,
+html[data-theme="dark"] .pl-main,
+html[data-theme="dark"] .corte-main,
+html[data-theme="dark"] .finanzas-main,
+html[data-theme="dark"] .inventario-main,
+html[data-theme="dark"] .login-wrapper,
+html[data-theme="dark"] .placeholder-main {
+  background-color: #121010 !important;
+  color: #F4ECEA !important;
+}
+
+/* Superficies principales (tarjetas, paneles, modales) */
+html[data-theme="dark"] .pos-header,
+html[data-theme="dark"] .keypad-panel,
+html[data-theme="dark"] .comanda-panel,
+html[data-theme="dark"] .mesas-grid-panel,
+html[data-theme="dark"] .mesa-detail-card,
+html[data-theme="dark"] .fichas-card,
+html[data-theme="dark"] .pl-card,
+html[data-theme="dark"] .pl-empty,
+html[data-theme="dark"] .pl-empty-card,
+html[data-theme="dark"] .kds-card,
+html[data-theme="dark"] .kds-empty,
+html[data-theme="dark"] .kds-summary-card,
+html[data-theme="dark"] .kds-suggestions-card,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] .chart-card,
+html[data-theme="dark"] .service-card,
+html[data-theme="dark"] .history-card,
+html[data-theme="dark"] .tickets-panel,
+html[data-theme="dark"] .gasto-panel,
+html[data-theme="dark"] .table-card,
+html[data-theme="dark"] .new-product-card,
+html[data-theme="dark"] .settings-modal,
+html[data-theme="dark"] .pos-confirm-modal,
+html[data-theme="dark"] .payment-prompt-box,
+html[data-theme="dark"] .pos-upfront-pay,
+html[data-theme="dark"] .login-card,
+html[data-theme="dark"] .placeholder-card,
+html[data-theme="dark"] .confirm-release-box,
+html[data-theme="dark"] .move-order-box {
+  background-color: #1D1918 !important;
+  border-color: #3B312F !important;
+  color: #F4ECEA !important;
+}
+
+/* Barra de navegacion superior */
+html[data-theme="dark"] .pos-header nav button {
+  color: #D8CAC7 !important;
+  background-color: transparent !important;
+}
+
+html[data-theme="dark"] .pos-header nav button:hover {
+  background-color: #2B2422 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .pos-header nav button.active {
+  background-color: #9E2A2B !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .pos-header .user-badge,
+html[data-theme="dark"] .pos-header .logout-btn {
+  background-color: #2B2422 !important;
+  border-color: #463A37 !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .pos-header .user-badge span.material-symbols-outlined {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .pos-header .user-badge:hover,
+html[data-theme="dark"] .pos-header .logout-btn:hover {
+  background-color: #382E2B !important;
+  border-color: #FEC24A !important;
+  color: #FFFFFF !important;
+}
+
+/* Sub-superficies y contenedores internos */
+html[data-theme="dark"] .keypad-panel .keypad-body .keypad-actions.sticky-actions {
+  background-color: #1D1918 !important;
+  border-top-color: #3B312F !important;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+html[data-theme="dark"] .qty-topbar,
+html[data-theme="dark"] .qty-rail,
+html[data-theme="dark"] .pos-mini-status-bar,
+html[data-theme="dark"] .pos-quick-dest-bar,
+html[data-theme="dark"] .pos-cat-tabs,
+html[data-theme="dark"] .pos-option-card,
+html[data-theme="dark"] .payment-segment,
+html[data-theme="dark"] .pos-pay-segment,
+html[data-theme="dark"] .cash-calc-box,
+html[data-theme="dark"] .split-bill-box,
+html[data-theme="dark"] .pos-cash-box,
+html[data-theme="dark"] .pl-items,
+html[data-theme="dark"] .pl-pay-box,
+html[data-theme="dark"] .orden-resumen,
+html[data-theme="dark"] .ficha-picker-box,
+html[data-theme="dark"] .phone-client-box,
+html[data-theme="dark"] .takeaway-box,
+html[data-theme="dark"] .person-group,
+html[data-theme="dark"] .extra-qty-picker,
+html[data-theme="dark"] .settings-tabs,
+html[data-theme="dark"] .tab-check-item,
+html[data-theme="dark"] .user-manage-row,
+html[data-theme="dark"] .surtido-row,
+html[data-theme="dark"] .surtido-status,
+html[data-theme="dark"] .surtido-combo-builder,
+html[data-theme="dark"] .quick-add-btn,
+html[data-theme="dark"] .mesas-header .legend,
+html[data-theme="dark"] .ficha-move-inline,
+html[data-theme="dark"] .period-badge,
+html[data-theme="dark"] .kpi-chip,
+html[data-theme="dark"] .calc-display,
+html[data-theme="dark"] .plato-price-box,
+html[data-theme="dark"] .kds-item-btn,
+html[data-theme="dark"] .kds-summary-row,
+html[data-theme="dark"] .service-card .service-note,
+html[data-theme="dark"] .tickets-panel .empty-state,
+html[data-theme="dark"] .finanzas-main .empty-state {
+  background-color: #282220 !important;
+  border-color: #443835 !important;
+  color: #F4ECEA !important;
+}
+
+/* POS: edicion de platillos y ordenes */
+html[data-theme="dark"] .editing-item-banner {
+  background-color: #302516 !important;
+  border-color: #C79227 !important;
+  color: #FCE3A6 !important;
+}
+
+html[data-theme="dark"] .editing-item-banner button {
+  background-color: #1D1918 !important;
+  border-color: #C79227 !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .item-row.clickable.is-editing {
+  background-color: #332718 !important;
+  border: 1px solid #C79227 !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .item-row.clickable.is-editing .item-name,
+html[data-theme="dark"] .item-row.clickable.is-editing .qty-val {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .item-row.clickable.is-editing .item-detail {
+  color: #E2D5D2 !important;
+}
+
+html[data-theme="dark"] .cancel-edit-chip {
+  background-color: #3D1D1E !important;
+  border-color: #B53B40 !important;
+  color: #FFB4AB !important;
+}
+
+html[data-theme="dark"] .edit-tag {
+  background-color: #3B2829 !important;
+  color: #FEC24A !important;
+}
+
+/* POS: tarjetas de opciones, plato, surtido y accesos rapidos */
+html[data-theme="dark"] .pos-cat-tabs button:not(.active),
+html[data-theme="dark"] .payment-segment button:not(.active),
+html[data-theme="dark"] .pos-pay-segment button:not(.active),
+html[data-theme="dark"] .settings-tabs button:not(.active) {
+  color: #E2D5D2 !important;
+}
+
+html[data-theme="dark"] .pos-option-card:hover:not(.active) {
+  background-color: #342B28 !important;
+  border-color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .pos-option-card.mix-card:not(.active) {
+  background-color: #302618 !important;
+  border-color: #B88B28 !important;
+  color: #FCE3A6 !important;
+}
+
+html[data-theme="dark"] .pos-option-card.active,
+html[data-theme="dark"] .pos-cat-tabs button.active,
+html[data-theme="dark"] .payment-segment button.active,
+html[data-theme="dark"] .pos-pay-segment button.active,
+html[data-theme="dark"] .settings-tabs button.active {
+  background-color: #9E2A2B !important;
+  border-color: #9E2A2B !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .pos-option-card .card-price {
+  background-color: #141211 !important;
+  border-color: #4A3D3A !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .pos-option-card.active .card-price {
+  background-color: #FEC24A !important;
+  border-color: #FEC24A !important;
+  color: #1F1500 !important;
+}
+
+html[data-theme="dark"] .plato-price-box .plato-price-input-row {
+  background-color: #141211 !important;
+  border-color: #9E2A2B !important;
+}
+
+html[data-theme="dark"] .plato-price-box .plato-currency {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .plato-price-box .plato-price-input {
+  background-color: transparent !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .plato-price-box .plato-bump-btn {
+  background-color: #302618 !important;
+  border-color: #C79227 !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .surtido-toggle-btn:not(.active),
+html[data-theme="dark"] .pos-upfront-pay .pos-pay-footer-row .pos-skip-pay-btn {
+  background-color: #172E31 !important;
+  border-color: #3A7D84 !important;
+  color: #9BE4EC !important;
+}
+
+html[data-theme="dark"] .surtido-row.has-count {
+  background-color: #332222 !important;
+  border-color: #9E2A2B !important;
+}
+
+html[data-theme="dark"] .surtido-row .surtido-meat-name,
+html[data-theme="dark"] .extra-qty-picker .extra-qty-title {
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .surtido-row .surtido-counter button {
+  background-color: #2C2523 !important;
+  border-color: #4A3E3B !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .surtido-combo-builder .combo-select-row span {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .circle-btn.backspace-circle-btn {
+  background-color: #3D1D1E !important;
+  border-color: #7D2E30 !important;
+  color: #FFB4AB !important;
+}
+
+html[data-theme="dark"] .quick-add-section,
+html[data-theme="dark"] .comanda-panel .comanda-top,
+html[data-theme="dark"] .comanda-panel .comanda-footer,
+html[data-theme="dark"] .pl-actions,
+html[data-theme="dark"] .compare-divider,
+html[data-theme="dark"] .chart-card .bars-area,
+html[data-theme="dark"] .new-product-card .new-product-form .new-product-footer {
+  border-color: #3B312F !important;
+}
+
+html[data-theme="dark"] .quick-add-btn:hover {
+  background-color: #382B18 !important;
+  border-color: #FEC24A !important;
+  color: #FFFFFF !important;
+}
+
+/* Tarjetas de Mesas en modo oscuro */
+html[data-theme="dark"] .mesas-header .legend .dot.libre {
+  background-color: #282220 !important;
+  border-color: #8B716F !important;
+}
+
+html[data-theme="dark"] .mesa-card.libre {
+  background-color: #282220 !important;
+  border-color: #463A37 !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .mesa-card.libre .mesa-num {
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .mesa-card.libre .mesa-status {
+  color: #B8A7A3 !important;
+}
+
+html[data-theme="dark"] .mesa-card.esperando {
+  background-color: #E0A82E !important;
+  border-color: #FEC24A !important;
+  color: #1F1500 !important;
+}
+
+html[data-theme="dark"] .mesa-card.esperando .mesa-num,
+html[data-theme="dark"] .mesa-card.esperando .mesa-status,
+html[data-theme="dark"] .mesa-card.esperando .mesa-total {
+  color: #1F1500 !important;
+}
+
+html[data-theme="dark"] .mesa-card.atendida {
+  background-color: #8E1B22 !important;
+  border-color: #B52A32 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .mesa-card.atendida .mesa-num,
+html[data-theme="dark"] .mesa-card.atendida .mesa-status,
+html[data-theme="dark"] .mesa-card.atendida .mesa-total {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .mesa-card.selected {
+  outline: 3px solid #FEC24A !important;
+  box-shadow: 0 0 0 3px #FEC24A !important;
+}
+
+html[data-theme="dark"] .estado-pill.libre {
+  background-color: #2C2523 !important;
+  border: 1px solid #4A3E3B !important;
+  color: #E2D5D2 !important;
+}
+
+html[data-theme="dark"] .estado-pill.esperando {
+  background-color: #E0A82E !important;
+  border-color: #FEC24A !important;
+  color: #1F1500 !important;
+}
+
+html[data-theme="dark"] .payment-prompt-box .payment-head .payment-total-pill,
+html[data-theme="dark"] .pos-upfront-pay .pos-pay-head .pos-pay-total {
+  background-color: #2C2523 !important;
+  color: #FEC24A !important;
+}
+
+/* Botones secundarios y neutros en modo oscuro */
+html[data-theme="dark"] .secondary-btn,
+html[data-theme="dark"] .detail-actions .secondary-row button,
+html[data-theme="dark"] .confirm-release-box .confirm-actions button:not(.confirm-primary):not(.confirm-warning),
+html[data-theme="dark"] .move-order-box .move-type-toggle button:not(.active),
+html[data-theme="dark"] .move-trigger-btn,
+html[data-theme="dark"] .move-cancel-btn,
+html[data-theme="dark"] .pl-actions .pl-btn:not(.primary):not(.deliver),
+html[data-theme="dark"] .filter-pills button:not(.active),
+html[data-theme="dark"] .corte-filter-pills button:not(.active),
+html[data-theme="dark"] .pl-filters button:not(.active),
+html[data-theme="dark"] .kds-filter-btn:not(.active-all):not(.active-aqui):not(.active-llevar),
+html[data-theme="dark"] .kds-print-btn,
+html[data-theme="dark"] .filters-row .category-pills .cat-pill-btn:not(.active),
+html[data-theme="dark"] .qty-quick-pills button:not(.active),
+html[data-theme="dark"] .qty-step-btn,
+html[data-theme="dark"] .calc-toggle-btn:not(.active),
+html[data-theme="dark"] .summary-toggle-btn,
+html[data-theme="dark"] .back-btn,
+html[data-theme="dark"] .clear-btn,
+html[data-theme="dark"] .extras-secondary-btn,
+html[data-theme="dark"] .extra-qty-num:not(.active),
+html[data-theme="dark"] .circle-btn:not(.active):not(.backspace-circle-btn),
+html[data-theme="dark"] .step-pill:not(.active),
+html[data-theme="dark"] .ticket-btn,
+html[data-theme="dark"] .takeaway-chip:not(.checked),
+html[data-theme="dark"] .service-toggle button:not(.active-dinein):not(.active-takeaway):not(.active-phone),
+html[data-theme="dark"] .quick-service-pills button:not(.active-dinein):not(.active-takeaway):not(.active-phone),
+html[data-theme="dark"] .quick-ficha-mini button,
+html[data-theme="dark"] .person-tabs button:not(.active),
+html[data-theme="dark"] .split-btn,
+html[data-theme="dark"] .qty-btn,
+html[data-theme="dark"] .ficha-step-btn,
+html[data-theme="dark"] .ficha-reset-btn,
+html[data-theme="dark"] .ficha-mode-toggle button:not(.active),
+html[data-theme="dark"] .surtido-combo-builder .combo-mode-pills button:not(.active),
+html[data-theme="dark"] .pos-upfront-pay .pos-pay-footer-row .pos-cancel-pay-btn,
+html[data-theme="dark"] .settings-head .settings-close-btn,
+html[data-theme="dark"] .zoom-step-btn,
+html[data-theme="dark"] .zoom-reset-btn,
+html[data-theme="dark"] .pos-modal-close-btn,
+html[data-theme="dark"] .pos-modal-cancel-btn,
+html[data-theme="dark"] .theme-toggle-row button:not(.active),
+html[data-theme="dark"] .form-mode-tabs button:not(.active),
+html[data-theme="dark"] .cash-quick-btns button:not(.active),
+html[data-theme="dark"] .split-quick-row button:not(.active),
+html[data-theme="dark"] .pos-cash-quick button:not(.active),
+html[data-theme="dark"] .plato-preset-btn:not(.active),
+html[data-theme="dark"] .inventario-table .delete-icon-btn {
+  background-color: #2C2523 !important;
+  border: 1px solid #4A3E3B !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .filters-row .category-pills .cat-pill-btn.active {
+  background-color: #9E2A2B !important;
+  color: #FFFFFF !important;
+}
+
+/* Botones de peligro suaves */
+html[data-theme="dark"] .tx-del-btn,
+html[data-theme="dark"] .pl-actions .pl-btn.danger,
+html[data-theme="dark"] .user-manage-row .user-del-btn {
+  background-color: #2C2523 !important;
+  border-color: #7D2E30 !important;
+  color: #FF8A80 !important;
+}
+
+html[data-theme="dark"] .inventario-table .delete-icon-btn:hover {
+  background-color: #3D1D1E !important;
+  border-color: #B53B40 !important;
+  color: #FFB4AB !important;
+}
+
+/* Inventario: buscador, KPIs, precio, pills de stock y disponibilidad */
+html[data-theme="dark"] .filters-row .search-field,
+html[data-theme="dark"] .inventario-table .price-input-box {
+  background-color: #141211 !important;
+  border-color: #4A3D3A !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .filters-row .search-field input,
+html[data-theme="dark"] .inventario-table .price-input-box input {
+  background-color: transparent !important;
+  border: none !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .inventario-table .price-input-box span {
+  color: #C4B4B0 !important;
+}
+
+html[data-theme="dark"] .kpi-strip .kpi-chip.ok {
+  background-color: #16291D !important;
+  border-color: #2E5A3D !important;
+}
+
+html[data-theme="dark"] .kpi-strip .kpi-chip.ok .kpi-value {
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .kpi-strip .kpi-chip.warn {
+  background-color: #2F2413 !important;
+  border-color: #8A6518 !important;
+}
+
+html[data-theme="dark"] .kpi-strip .kpi-chip.warn .kpi-value {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .inventario-table .flag-pill.tracks-off {
+  background-color: #2C2523 !important;
+  border: 1px solid #4A3E3B !important;
+  color: #D8CAC7 !important;
+}
+
+html[data-theme="dark"] .inventario-table .flag-pill.tracks-on {
+  background-color: #E0A82E !important;
+  color: #1F1500 !important;
+}
+
+html[data-theme="dark"] .inventario-table .flag-pill.avail-on {
+  background-color: #1A3122 !important;
+  border: 1px solid #2E5A3D !important;
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .inventario-table .flag-pill.avail-off {
+  background-color: #3D1B1C !important;
+  border: 1px solid #7D2E30 !important;
+  color: #FFB4AB !important;
+}
+
+html[data-theme="dark"] .inventario-table .stock-input.low {
+  border-color: #B53B40 !important;
+  color: #FF8A80 !important;
+}
+
+html[data-theme="dark"] .confirm-delete-bar {
+  background-color: #2F191A !important;
+  border-color: #9E2A2B !important;
+}
+
+html[data-theme="dark"] .confirm-delete-bar strong {
+  color: #FFB4AB !important;
+}
+
+html[data-theme="dark"] .new-product-card .check-item {
+  color: #F4ECEA !important;
+}
+
+/* Tablas en Corte, Finanzas e Inventario */
+html[data-theme="dark"] table th,
+html[data-theme="dark"] table td,
+html[data-theme="dark"] .inventario-table tbody tr,
+html[data-theme="dark"] .inventario-table tbody td {
+  border-color: #3B312F !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] table thead th,
+html[data-theme="dark"] .inventario-table thead th:first-child {
+  background-color: #282220 !important;
+  color: #E2D5D2 !important;
+}
+
+html[data-theme="dark"] .inventario-table tbody td,
+html[data-theme="dark"] .inventario-table tbody td:first-child {
+  background-color: #1D1918 !important;
+}
+
+html[data-theme="dark"] table tbody tr:hover td,
+html[data-theme="dark"] .inventario-table tbody tr:hover td,
+html[data-theme="dark"] .inventario-table tbody tr:hover td:first-child {
+  background-color: #2A2321 !important;
+}
+
+html[data-theme="dark"] .inventario-table tbody tr.row-dirty,
+html[data-theme="dark"] .inventario-table tbody tr.row-dirty td,
+html[data-theme="dark"] .inventario-table tbody tr.row-dirty td:first-child {
+  background-color: #2E251A !important;
+}
+
+html[data-theme="dark"] .inventario-table .prod-name-cell strong {
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .inventario-table .cat-cell,
+html[data-theme="dark"] .inventario-table .stock-dash {
+  color: #C4B4B0 !important;
+}
+
+/* Badges y estados (Para Llevar, Corte, Finanzas, Alertas) */
+html[data-theme="dark"] .pl-badges .pl-badge.paid,
+html[data-theme="dark"] .type-pill.inc {
+  background-color: #1A3122 !important;
+  border: 1px solid #2E5A3D !important;
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .pl-badges .pl-badge.unpaid {
+  background-color: #332714 !important;
+  border: 1px solid #8A6518 !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .pl-badges .pl-badge.ready {
+  background-color: #163033 !important;
+  border: 1px solid #2F6E75 !important;
+  color: #9BE4EC !important;
+}
+
+html[data-theme="dark"] .pl-badges .pl-badge.cooking,
+html[data-theme="dark"] .type-pill.exp {
+  background-color: #3D1B1C !important;
+  border: 1px solid #7D2E30 !important;
+  color: #FFB4AB !important;
+}
+
+html[data-theme="dark"] .status-banner.success,
+html[data-theme="dark"] .pl-feedback.success,
+html[data-theme="dark"] .mesas-feedback.success,
+html[data-theme="dark"] .inventario-feedback.success,
+html[data-theme="dark"] .corte-feedback.success,
+html[data-theme="dark"] .finanzas-success,
+html[data-theme="dark"] .settings-feedback.success,
+html[data-theme="dark"] .kds-alert-success,
+html[data-theme="dark"] .cash-calc-box .cash-change-banner.ok,
+html[data-theme="dark"] .pos-upfront-pay .pos-cash-box .pos-cash-diff.ok {
+  background-color: #1A3122 !important;
+  border-color: #2E5A3D !important;
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .status-banner.error,
+html[data-theme="dark"] .pl-feedback.error,
+html[data-theme="dark"] .mesas-feedback.error,
+html[data-theme="dark"] .inventario-feedback.error,
+html[data-theme="dark"] .corte-feedback.error,
+html[data-theme="dark"] .finanzas-error,
+html[data-theme="dark"] .settings-feedback.error,
+html[data-theme="dark"] .kds-alert-error,
+html[data-theme="dark"] .login-card .form-error,
+html[data-theme="dark"] .plato-price-box .plato-price-error,
+html[data-theme="dark"] .cash-calc-box .cash-change-banner.short,
+html[data-theme="dark"] .pos-upfront-pay .pos-cash-box .pos-cash-diff.short {
+  background-color: #3D1B1C !important;
+  border-color: #7D2E30 !important;
+  color: #FFB4AB !important;
+}
+
+/* Tipografia y precios destacados */
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] .brand-name,
+html[data-theme="dark"] .kpi-value,
+html[data-theme="dark"] .qty-inline-text,
+html[data-theme="dark"] .card-title,
+html[data-theme="dark"] .item-name,
+html[data-theme="dark"] .calc-preview,
+html[data-theme="dark"] .legend-item,
+html[data-theme="dark"] .pl-item-row,
+html[data-theme="dark"] .pl-item-row strong,
+html[data-theme="dark"] .pl-total-row,
+html[data-theme="dark"] .kds-title,
+html[data-theme="dark"] .kds-persona-label,
+html[data-theme="dark"] .kds-summary-name,
+html[data-theme="dark"] .kds-suggestions-list li,
+html[data-theme="dark"] .kds-suggestions-list strong,
+html[data-theme="dark"] .kds-item-text {
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] p,
+html[data-theme="dark"] label,
+html[data-theme="dark"] .kpi-label,
+html[data-theme="dark"] .kpi-sub,
+html[data-theme="dark"] .pl-time,
+html[data-theme="dark"] .pl-item-row em,
+html[data-theme="dark"] .pl-complementos,
+html[data-theme="dark"] .item-detail,
+html[data-theme="dark"] .settings-hint,
+html[data-theme="dark"] .calc-prompt,
+html[data-theme="dark"] .quick-add-title,
+html[data-theme="dark"] .plato-price-box .plato-price-hint,
+html[data-theme="dark"] .tx-detail span,
+html[data-theme="dark"] .tx-cell span,
+html[data-theme="dark"] .chart-card .chart-head .chart-max,
+html[data-theme="dark"] .chart-card .bars-area .bar-col .bar-label,
+html[data-theme="dark"] .kds-subtitle,
+html[data-theme="dark"] .kds-summary-header p,
+html[data-theme="dark"] .kds-footer-hint,
+html[data-theme="dark"] .kds-sidebar-empty,
+html[data-theme="dark"] .login-card .field .password-box button {
+  color: #C4B4B0 !important;
+}
+
+html[data-theme="dark"] .quick-add-btn span,
+html[data-theme="dark"] .pl-total-row strong,
+html[data-theme="dark"] .pl-order-tag,
+html[data-theme="dark"] .quick-ficha-mini strong,
+html[data-theme="dark"] .total-amount,
+html[data-theme="dark"] .line-price,
+html[data-theme="dark"] .subtotal,
+html[data-theme="dark"] .pl-item-price,
+html[data-theme="dark"] .resumen-head span:last-child,
+html[data-theme="dark"] .resumen-item span:last-child,
+html[data-theme="dark"] .kpi-card .kpi-value.primary,
+html[data-theme="dark"] .finanzas-top .period-badge .material-symbols-outlined,
+html[data-theme="dark"] .kds-persona-status,
+html[data-theme="dark"] .kds-bulb-icon {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .kpi-card .kpi-value.error,
+html[data-theme="dark"] .exp-amount,
+html[data-theme="dark"] .kds-summary-icon,
+html[data-theme="dark"] .kds-sug-bolt {
+  color: #FF8A80 !important;
+}
+
+html[data-theme="dark"] .kpi-card .kpi-sub.ok {
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .kds-sug-timer {
+  color: #9BE4EC !important;
+}
+
+html[data-theme="dark"] .pl-order-tag {
+  background-color: #2E2624 !important;
+}
+
+html[data-theme="dark"] .pl-complementos {
+  border-top-color: #443835 !important;
+}
+
+html[data-theme="dark"] .person-group-header,
+html[data-theme="dark"] .total-row,
+html[data-theme="dark"] .order-code,
+html[data-theme="dark"] .empty-msg,
+html[data-theme="dark"] .resumen-head,
+html[data-theme="dark"] .resumen-item {
+  color: #F4ECEA !important;
+  border-color: #3B312F !important;
+}
+
+/* Inputs, selects y textareas */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #141211 !important;
+  border-color: #4A3D3A !important;
+  color: #F4ECEA !important;
+}
+
+/* Cocina (KDS) detalles finales */
+html[data-theme="dark"] .kds-card-footer,
+html[data-theme="dark"] .kds-takeout-extras {
+  background-color: #241E1C !important;
+  border-color: #3B312F !important;
+  color: #E2D5D2 !important;
+}
+
+html[data-theme="dark"] .kds-type-chip,
+html[data-theme="dark"] .kds-badge-neutral {
+  background-color: #282220 !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .kds-pill.is-selected {
+  border-color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .kds-item-notes {
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .kds-persona-divider {
+  border-top-color: #443835 !important;
+}
+
+html[data-theme="dark"] .kds-item-btn.is-done {
+  background-color: #1A3122 !important;
+  border-color: #2E5A3D !important;
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .kds-item-btn.is-done .kds-item-text {
+  color: #8BE3A8 !important;
+}
+
+html[data-theme="dark"] .kds-queue-scroll::-webkit-scrollbar-track {
+  background: #1D1918 !important;
+}
+
+html[data-theme="dark"] .kds-queue-scroll::-webkit-scrollbar-thumb {
+  background: #4A3E3B !important;
+}
+
+/* Finanzas y Settings detalles finales */
+html[data-theme="dark"] .progress-track {
+  background-color: #2E2624 !important;
+}
+
+html[data-theme="dark"] .zoom-value-pill,
+html[data-theme="dark"] .pos-modal-total-pill,
+html[data-theme="dark"] .pos-modal-summary-box .pos-modal-item-price {
+  background-color: #2C2523 !important;
+  border-color: #4A3E3B !important;
+  color: #FEC24A !important;
+}
+
+html[data-theme="dark"] .pos-modal-summary-box,
+html[data-theme="dark"] .pos-sticky-bar {
+  background-color: #241E1C !important;
+  border-color: #3B312F !important;
+  color: #F4ECEA !important;
+}
+
+html[data-theme="dark"] .pos-modal-summary-box .pos-modal-item-price {
+  background-color: transparent !important;
+  border: none !important;
+}
+
+html[data-theme="dark"] .pos-modal-summary-box .pos-modal-complementos {
+  border-top-color: #443835 !important;
+  color: #C4B4B0 !important;
+}
+
+html[data-theme="dark"] .tab-check-item.checked {
+  background-color: #352324 !important;
+  border-color: #9E2A2B !important;
+  color: #FFFFFF !important;
 }

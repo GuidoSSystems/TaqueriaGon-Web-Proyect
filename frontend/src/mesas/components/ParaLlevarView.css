@@ -1,0 +1,268 @@
+.pl-main {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 20px 18px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pl-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+
+  h1 {
+    margin: 0;
+    font-family: "Afacad Flux", sans-serif;
+    font-size: 28px;
+    color: #1F1B18;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #58413F;
+  }
+}
+
+.pl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    padding: 8px 14px;
+    border-radius: 9999px;
+    border: 1px solid #DFBFBC;
+    background-color: #FFFFFF;
+    color: #1F1B18;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.active {
+      background-color: #00464C;
+      border-color: #00464C;
+      color: #FFFFFF;
+    }
+  }
+}
+
+.pl-feedback {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+
+  &.success {
+    background-color: #D8F0DF;
+    color: #143D22;
+  }
+
+  &.error {
+    background-color: #FFDAD6;
+    color: #93000A;
+  }
+}
+
+.pl-empty,
+.pl-empty-card {
+  text-align: center;
+  color: #58413F;
+  padding: 40px 20px;
+  background-color: #FFFFFF;
+  border: 1px solid #DFBFBC;
+  border-radius: 18px;
+}
+
+.pl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 12px;
+}
+
+.pl-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DFBFBC;
+  border-top: 4px solid #00464C;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &.telefono {
+    border-top-color: #7D1017;
+  }
+}
+
+.pl-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+
+  .pl-card-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .pl-order-tag {
+      font-family: "Source Code Pro", monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background-color: #FDF1ED;
+      color: #7D1017;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: "Afacad Flux", sans-serif;
+      font-size: 20px;
+      color: #1F1B18;
+    }
+  }
+
+  .pl-time {
+    font-size: 12px;
+    color: #58413F;
+  }
+}
+
+.pl-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+
+  .pl-badge {
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+
+    &.paid {
+      background-color: #D8F0DF;
+      color: #143D22;
+    }
+
+    &.unpaid {
+      background-color: #FFF4DC;
+      color: #7C5800;
+    }
+
+    &.ready {
+      background-color: #E6F4F5;
+      color: #00464C;
+    }
+
+    &.cooking {
+      background-color: #FDF1ED;
+      color: #7D1017;
+    }
+  }
+}
+
+.pl-items {
+  background-color: #FDF1ED;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  .pl-item-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: #1F1B18;
+
+    em {
+      font-style: normal;
+      font-size: 11px;
+      color: #58413F;
+    }
+
+    .pl-item-price {
+      font-family: "Source Code Pro", monospace;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  .pl-complementos {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed #DFBFBC;
+    font-size: 12px;
+    color: #58413F;
+  }
+}
+
+.pl-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  padding-top: 4px;
+
+  strong {
+    font-family: "Source Code Pro", monospace;
+    font-size: 18px;
+    color: #7D1017;
+  }
+}
+
+.pl-pay-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: #FFF8EE;
+  border: 1px solid #7D1017;
+}
+
+.pl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #EBD7D4;
+
+  .pl-btn {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid #DFBFBC;
+    background-color: #FFFFFF;
+    color: #1F1B18;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.primary {
+      background-color: #7D1017;
+      border-color: #7D1017;
+      color: #FFFFFF;
+    }
+
+    &.deliver {
+      background-color: #1F6F3D;
+      border-color: #1F6F3D;
+      color: #FFFFFF;
+    }
+
+    &.danger {
+      color: #93000A;
+      border-color: #F2B8B5;
+    }
+  }
+}

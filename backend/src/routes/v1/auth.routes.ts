@@ -10,6 +10,10 @@ export class AuthRoutes {
         router.post('/logout', AuthController.logout);
         router.post('/register', verifyToken, requireRole('Administrador'), AuthController.register);
         router.get('/me', verifyToken, AuthController.me);
+        router.patch('/password', verifyToken, AuthController.changePassword);
+        router.get('/users', verifyToken, requireRole('Administrador'), AuthController.listUsers);
+        router.put('/users/:id', verifyToken, requireRole('Administrador'), AuthController.updateUser);
+        router.delete('/users/:id', verifyToken, requireRole('Administrador'), AuthController.deleteUser);
 
         return router;
     }

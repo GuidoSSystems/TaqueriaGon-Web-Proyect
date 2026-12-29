@@ -9,6 +9,9 @@ export interface CrearProductoDTO {
     controla_stock?: number;
     disponible?: number;
     tiempo_estimado_min?: number;
+    lleva_carne?: number;
+    lleva_extras?: number;
+    subcategoria?: string | null;
 }
 
 export interface ActualizarProductoDTO {
@@ -19,6 +22,9 @@ export interface ActualizarProductoDTO {
     controla_stock?: number;
     disponible?: number;
     tiempo_estimado_min?: number;
+    lleva_carne?: number;
+    lleva_extras?: number;
+    subcategoria?: string | null;
 }
 
 export interface AjustarStockDTO {
@@ -120,6 +126,26 @@ export class InventarioValidator {
                 ? validateEnteroEnRango(obj.tiempo_estimado_min, MAX_TIEMPO_MIN, 'El tiempo estimado')
                 : 5;
 
+        const defaultLlevaCarne =
+            categoriaLimpia === 'Antojito' ? 1 : 0;
+        const defaultLlevaExtras =
+            categoriaLimpia === 'Antojito' || categoriaLimpia === 'Snack' ? 1 : 0;
+
+        const lleva_carne =
+            obj.lleva_carne !== undefined
+                ? parseFlag(obj.lleva_carne, 'lleva_carne')
+                : defaultLlevaCarne;
+
+        const lleva_extras =
+            obj.lleva_extras !== undefined
+                ? parseFlag(obj.lleva_extras, 'lleva_extras')
+                : defaultLlevaExtras;
+
+        let subcategoria: string | null = null;
+        if (obj.subcategoria !== undefined && obj.subcategoria !== null && String(obj.subcategoria).trim() !== '') {
+            subcategoria = validateNombre(obj.subcategoria, 'Subcategoría inválida').slice(0, 50);
+        }
+
         return {
             nombre: nombreLimpio,
             categoria: categoriaLimpia,
@@ -127,7 +153,10 @@ export class InventarioValidator {
             stock,
             controla_stock,
             disponible,
-            tiempo_estimado_min
+            tiempo_estimado_min,
+            lleva_carne,
+            lleva_extras,
+            subcategoria
         };
     }
 
@@ -179,6 +208,21 @@ export class InventarioValidator {
                 MAX_TIEMPO_MIN,
                 'El tiempo estimado'
             );
+        }
+
+        if (obj.lleva_carne !== undefined) {
+            dto.lleva_carne = parseFlag(obj.lleva_carne, 'lleva_carne');
+        }
+
+        if (obj.lleva_extras !== undefined) {
+            dto.lleva_extras = parseFlag(obj.lleva_extras, 'lleva_extras');
+        }
+
+        if (obj.subcategoria !== undefined) {
+            dto.subcategoria =
+                obj.subcategoria === null || String(obj.subcategoria).trim() === ''
+                    ? null
+                    : validateNombre(obj.subcategoria, 'Subcategoría inválida').slice(0, 50);
         }
 
         if (Object.keys(dto).length === 0) {

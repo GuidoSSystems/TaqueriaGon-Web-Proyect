@@ -7,8 +7,9 @@ interface ColaRow extends RowDataPacket {
     idOrden: number;
     idMesa: number | null;
     numero_mesa: number | null;
-    tipo_servicio: 'Comedor' | 'ParaLlevar';
+    tipo_servicio: 'Comedor' | 'ParaLlevar' | 'Telefono';
     numero_ticket: number | null;
+    nombre_cliente: string | null;
     complementos_llevar: string | null;
     estado_orden: string;
     prioridad: number;
@@ -22,6 +23,7 @@ interface ColaRow extends RowDataPacket {
     producto: string;
     variante_carne: string | null;
     notas_extras: string | null;
+    precio: number;
     estado_pedido: string;
 }
 
@@ -57,6 +59,7 @@ export interface PedidoKDS {
     producto: string;
     variante_carne: string | null;
     notas_extras: string | null;
+    precio: number;
     estado: string;
 }
 
@@ -71,8 +74,9 @@ export interface OrdenKDS {
     idOrden: number;
     idMesa: number | null;
     numero_mesa: number | null;
-    tipo_servicio: 'Comedor' | 'ParaLlevar';
+    tipo_servicio: 'Comedor' | 'ParaLlevar' | 'Telefono';
     numero_ticket: number | null;
+    nombre_cliente?: string | null;
     complementos_llevar: string | null;
     estado: string;
     prioridad: number;
@@ -100,6 +104,7 @@ export class CocinaService {
                 m.numero_mesa,
                 o.tipo_servicio,
                 o.numero_ticket,
+                o.nombre_cliente,
                 o.complementos_llevar,
                 o.estado AS estado_orden,
                 o.prioridad,
@@ -113,12 +118,13 @@ export class CocinaService {
                 COALESCE(p.producto, i.nombre) AS producto,
                 p.variante_carne,
                 p.notas_extras,
+                p.precio,
                 p.estado AS estado_pedido
              FROM ordenes o
              LEFT JOIN mesas m ON o.idMesa = m.idMesa
              INNER JOIN personas pe ON o.idOrden = pe.idOrden
              INNER JOIN pedidos p ON pe.idPersona = p.idPersona
-             INNER JOIN inventario i ON p.idProd = i.idProd
+             LEFT JOIN inventario i ON p.idProd = i.idProd
              WHERE o.estado = 'Pendiente'
              ORDER BY o.prioridad DESC, o.idOrden ASC, pe.idPersona ASC, p.idPedido ASC`
         );
@@ -134,6 +140,7 @@ export class CocinaService {
                     numero_mesa: row.numero_mesa,
                     tipo_servicio: row.tipo_servicio,
                     numero_ticket: row.numero_ticket,
+                    nombre_cliente: row.nombre_cliente ?? null,
                     complementos_llevar: row.complementos_llevar,
                     estado: row.estado_orden,
                     prioridad: row.prioridad,
@@ -161,13 +168,14 @@ export class CocinaService {
                 producto: row.producto,
                 variante_carne: row.variante_carne,
                 notas_extras: row.notas_extras,
+                precio: Number(row.precio ?? 0),
                 estado: row.estado_pedido
             });
         }
 
         const cola = Array.from(ordenesMap.values());
         const dineIn = cola.filter((o) => o.tipo_servicio === 'Comedor');
-        const takeout = cola.filter((o) => o.tipo_servicio === 'ParaLlevar');
+        const takeout = cola.filter((o) => o.tipo_servicio === 'ParaLlevar' || o.tipo_servicio === 'Telefono');
 
         return { cola, dineIn, takeout };
     }

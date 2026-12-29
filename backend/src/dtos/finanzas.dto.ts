@@ -11,6 +11,7 @@ export interface RegistrarGastoDTO {
 export interface RegistrarIngresoDTO {
     idOrden?: number | null;
     categoria: string;
+    metodo_pago?: 'Efectivo' | 'Tarjeta' | null;
     monto: number;//positivo
     detalle?: string | null;
     idUsuario?: number | null;
@@ -114,9 +115,19 @@ export class FinanzasValidator {
             idOrden = parsedOrden;
         }
 
+        let metodo_pago: 'Efectivo' | 'Tarjeta' | null = null;
+        if (obj.metodo_pago !== undefined && obj.metodo_pago !== null && String(obj.metodo_pago).trim() !== '') {
+            const mp = String(obj.metodo_pago).trim();
+            if (mp !== 'Efectivo' && mp !== 'Tarjeta') {
+                throw new HttpError(400, 'metodo_pago debe ser Efectivo o Tarjeta');
+            }
+            metodo_pago = mp;
+        }
+
         return {
             idOrden,
             categoria,
+            metodo_pago,
             monto: Math.abs(montoPositivo),
             detalle
         };

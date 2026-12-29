@@ -9,7 +9,7 @@ export const PAGE_ROLES: Record<string, Rol[]> = {
     pos: TODOS,
     mesas: TODOS,
     cocina: TODOS,
-    inventario: SOLO_ADMIN,
+    inventario: TODOS,
     corte: SOLO_ADMIN,
     finanzas: SOLO_ADMIN
 };

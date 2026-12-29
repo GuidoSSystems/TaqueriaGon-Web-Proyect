@@ -17,4 +17,7 @@ export interface ProductoInventario {
     controla_stock: number; // 0 o 1
     disponible: number;     // 0 o 1
     tiempo_estimado_min: number;
+    lleva_carne?: number;   // 0 o 1
+    lleva_extras?: number;  // 0 o 1
+    subcategoria?: string | null;
 }

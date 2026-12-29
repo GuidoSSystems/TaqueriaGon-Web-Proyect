@@ -182,3 +182,17 @@
     }
   }
 }
+
+.user-settings-btn {
+  cursor: pointer;
+  border: 1px solid #DFBFBC;
+  background-color: #FDF1ED;
+  color: #1F1B18;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: #FEC24A;
+    border-color: #7C5800;
+    color: #412D00;
+  }
+}
