@@ -354,3 +354,137 @@
         width: 100%;
     }
 }
+
+
+.corte-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+
+  button {
+    padding: 6px 12px;
+    border-radius: 9999px;
+    border: 1px solid #DFBFBC;
+    background-color: #FFFFFF;
+    color: #1F1B18;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.active {
+      background-color: #7D1017;
+      border-color: #7D1017;
+      color: #FFFFFF;
+    }
+  }
+}
+
+.form-mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+
+  button {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #DFBFBC;
+    background-color: #FFFFFF;
+    color: #1F1B18;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.active {
+      background-color: #7D1017;
+      border-color: #7D1017;
+      color: #FFFFFF;
+
+      &.inc {
+        background-color: #1F6F3D;
+        border-color: #1F6F3D;
+      }
+    }
+  }
+}
+
+.tx-row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tx-del-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #F2B8B5;
+  background-color: #FFFFFF;
+  color: #93000A;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tx-del-confirm {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: none;
+  background-color: #93000A;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+
+/* --- Vista movil mejorada para Corte y Caja --- */
+@media (max-width: 768px) {
+  .corte-main {
+    padding: 12px 12px 72px;
+    gap: 14px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  .corte-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .corte-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+
+    .kpi-card {
+      padding: 12px;
+      border-radius: 14px;
+      min-width: 0;
+
+      .kpi-value {
+        font-size: 20px;
+        word-break: break-word;
+      }
+
+      .kpi-sub {
+        font-size: 11px;
+      }
+    }
+  }
+
+  .corte-body {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .tickets-panel,
+  .gasto-panel {
+    width: 100%;
+    padding: 14px;
+    border-radius: 16px;
+    box-sizing: border-box;
+  }
+}

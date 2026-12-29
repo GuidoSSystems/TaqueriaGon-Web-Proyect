@@ -16,11 +16,13 @@ export interface TransaccionFinanza {
     responsable?: string | null;
     tipo: TipoTransaccion;
     categoria: string;
+    metodo_pago?: string | null;
     monto: number;
     detalle?: string | null;
     fecha: Date | string;
-    tipo_servicio?: 'Comedor' | 'ParaLlevar' | null;
+    tipo_servicio?: 'Comedor' | 'ParaLlevar' | 'Telefono' | null;
     numero_ticket?: number | null;
+    nombre_cliente?: string | null;
     numero_mesa?: number | null;
 }
 
@@ -30,6 +32,16 @@ export interface ResumenCorteDiario {
     totalGastos: number;
     gananciaNeta: number;
     numeroTransacciones: number;
+    efectivoTotal?: number;
+    efectivoCount?: number;
+    tarjetaTotal?: number;
+    tarjetaCount?: number;
+    comedorCount?: number;
+    comedorTotal?: number;
+    paraLlevarCount?: number;
+    paraLlevarTotal?: number;
+    telefonoCount?: number;
+    telefonoTotal?: number;
     transacciones: TransaccionFinanza[];
 }
 
@@ -48,8 +60,17 @@ export interface ReporteMensualFinanzas {
     totalOrdenes: number;
     ticketPromedio: number;
     comedorTotal: number;
+    comedorCount: number;
     comedorPct: number;
     paraLlevarTotal: number;
+    paraLlevarCount: number;
     paraLlevarPct: number;
+    telefonoTotal: number;
+    telefonoCount: number;
+    telefonoPct: number;
+    efectivoTotal: number;
+    efectivoCount: number;
+    tarjetaTotal: number;
+    tarjetaCount: number;
     porDia: PuntoDiarioFinanzas[];
 }

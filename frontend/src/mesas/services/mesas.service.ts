@@ -30,12 +30,16 @@ export const getOrdenesActivas = async (): Promise<OrdenActiva[] | null> => {
 export const cobrarOrden = async (
   idOrden: number,
   modo: 'todo' | 'solo_terminados' = 'todo',
-  metodoPago: 'Efectivo' | 'Tarjeta' = 'Efectivo'
+  metodoPago: 'Efectivo' | 'Tarjeta' | 'Mixto' = 'Efectivo',
+  montoTarjeta?: number
 ): Promise<OrdenActiva | null> => {
   try {
     const response = await apiClient.post<OrdenActiva>(`/ordenes/${idOrden}/cobrar`, {
       modo,
       metodo_pago: metodoPago,
+      ...(metodoPago === 'Mixto' && montoTarjeta !== undefined
+        ? { monto_tarjeta: montoTarjeta }
+        : {}),
     });
     if (response.status === 200) {
       return response.data;
@@ -91,6 +95,47 @@ export const cambiarDestinoOrden = async (
     return null;
   } catch (error) {
     console.error('Error al cambiar destino de orden:', error);
+    return null;
+  }
+};
+
+export const entregarOrden = async (idOrden: number): Promise<boolean> => {
+  try {
+    const response = await apiClient.post(`/ordenes/${idOrden}/entregar`);
+    return response.status === 200;
+  } catch (error) {
+    console.error('Error al entregar orden:', error);
+    return false;
+  }
+};
+
+export interface AbonoParcialResponse {
+  idOrden: number;
+  montoAplicado: number;
+  abonadoTotal: number;
+  totalCuenta: number;
+  restante: number;
+  liquidada: boolean;
+}
+
+export const abonarOrdenParcial = async (
+  idOrden: number,
+  monto: number,
+  metodoPago: 'Efectivo' | 'Tarjeta' = 'Efectivo',
+  concepto?: string
+): Promise<AbonoParcialResponse | null> => {
+  try {
+    const response = await apiClient.post<AbonoParcialResponse>(`/ordenes/${idOrden}/abonar`, {
+      monto,
+      metodo_pago: metodoPago,
+      concepto,
+    });
+    if (response.status === 200) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error al registrar cobro parcial:', error);
     return null;
   }
 };

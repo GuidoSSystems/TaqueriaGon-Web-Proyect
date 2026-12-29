@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/envs';
+import { dbContext } from '../database/connection';
 import { Rol, TokenPayload } from '../models/usuario';
 
 export const COOKIE_NAME = 'token';
@@ -53,6 +54,10 @@ export function verifyToken(req: Request, res: Response, next: NextFunction): vo
     }
 
     req.user = payload;
+    if (payload.usuario && payload.usuario.toLowerCase() === 'test') {
+        dbContext.run('test', () => next());
+        return;
+    }
     next();
 }
 

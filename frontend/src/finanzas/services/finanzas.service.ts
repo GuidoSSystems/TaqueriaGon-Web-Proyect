@@ -4,6 +4,7 @@ import type { OrdenActiva } from '../../mesas/types/Mesas';
 import type {
     ApiResult,
     RegistrarGastosPayLoad,
+    RegistrarIngresoPayload,
     ReporteMensualFinanzas,
     ResumenCorteDiario,
     TipoTransaccion,
@@ -84,6 +85,34 @@ export const getTicketOrden = async (idOrden: number): Promise<ApiResult<OrdenAc
         return { data: null, error: 'No se pudo cargar el ticket de la orden.' };
     } catch (err) {
         return { data: null, error: extractErrorMessage(err, 'No se pudo cargar el ticket de la orden.') };
+    }
+};
+
+export const registrarIngreso = async (
+    payload: RegistrarIngresoPayload
+): Promise<ApiResult<TransaccionFinanza>> => {
+    try {
+        const response = await apiClient.post<TransaccionFinanza>('/finanzas/ingresos', payload);
+        if (response.status === 201 || response.status === 200) {
+            return { data: response.data, error: null };
+        }
+        return { data: null, error: 'No se pudo registrar el ingreso.' };
+    } catch (err) {
+        return { data: null, error: extractErrorMessage(err, 'No se pudo registrar el ingreso.') };
+    }
+};
+
+export const eliminarTransaccion = async (
+    idTransaccion: number
+): Promise<ApiResult<{ mensaje: string }>> => {
+    try {
+        const response = await apiClient.delete<{ mensaje: string }>(`/finanzas/${idTransaccion}`);
+        if (response.status === 200) {
+            return { data: response.data, error: null };
+        }
+        return { data: null, error: 'No se pudo eliminar la transacción.' };
+    } catch (err) {
+        return { data: null, error: extractErrorMessage(err, 'No se pudo eliminar la transacción.') };
     }
 };
 

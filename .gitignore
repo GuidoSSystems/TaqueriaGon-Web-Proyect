@@ -8,3 +8,7 @@ playwright-report/
 .vite-temp/
 .DS_Store
 Thumbs.db
+
+backups/
+backend/.printer-watcher.json
+backend/.printer-cmd.json

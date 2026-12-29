@@ -7,12 +7,15 @@ interface HeaderProps {
   onSelectTab: (tab: NavTab) => void;
   userLabel?: string;
   rol?: Rol;
+  hiddenTabs?: NavTab[];
+  onOpenSettings?: () => void;
   onLogout?: () => void;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: string; adminOnly?: boolean }[] = [
+export const NAV_ITEMS: { id: NavTab; label: string; icon: string; adminOnly?: boolean }[] = [
   { id: 'pos', label: 'POS', icon: 'calculate' },
   { id: 'mesas', label: 'Mesas', icon: 'table_restaurant' },
+  { id: 'parallevar', label: 'Para Llevar', icon: 'takeout_dining' },
   { id: 'cocina', label: 'Cocina', icon: 'skillet' },
   { id: 'inventario', label: 'Inventario', icon: 'inventory_2', adminOnly: true },
   { id: 'corte', label: 'Corte y Caja', icon: 'point_of_sale', adminOnly: true },
@@ -24,17 +27,19 @@ export const Header = ({
   onSelectTab,
   userLabel = 'Carlos · Mesero',
   rol = 'trabajador',
+  hiddenTabs = [],
+  onOpenSettings,
   onLogout,
 }: HeaderProps) => {
   const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.adminOnly || rol === 'Administrador'
+    (item) => (!item.adminOnly || rol === 'Administrador') && !hiddenTabs.includes(item.id)
   );
 
   return (
     <header className="pos-header">
       <div className="header-left">
         <div className="brand">
-          <img src="/images/logoTG.jpeg" alt="Taquería Gon" className="brand-logo" />
+          <img src="/images/logoTG.png" alt="Taquería Gon" className="brand-logo" />
           <p className="brand-name">Taquería Gon</p>
         </div>
 
@@ -60,12 +65,20 @@ export const Header = ({
       </div>
 
       <div className="header-right">
-        <div className="user-badge">
+        <button
+          type="button"
+          className="user-badge user-settings-btn"
+          title="Abrir configuraciones"
+          onClick={onOpenSettings}
+        >
           <span className="material-symbols-outlined" aria-hidden="true">
             person
           </span>
           <span>{userLabel}</span>
-        </div>
+          <span className="material-symbols-outlined" aria-hidden="true">
+            settings
+          </span>
+        </button>
         <button
           type="button"
           className="logout-btn"

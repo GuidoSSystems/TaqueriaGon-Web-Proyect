@@ -32,13 +32,13 @@ export class FinanzasService {
 
         let query = `
             SELECT f.idTransaccion, f.idOrden, f.idUsuario, u.usuario AS responsable,
-                   f.tipo, f.categoria, f.monto, f.detalle, f.fecha,
-                   o.tipo_servicio, o.numero_ticket, m.numero_mesa
+                   f.tipo, f.categoria, f.metodo_pago, f.monto, f.detalle, f.fecha,
+                   o.tipo_servicio, o.numero_ticket, o.nombre_cliente, m.numero_mesa
             FROM finanzas f
             LEFT JOIN usuarios u ON u.idUsuario = f.idUsuario
             LEFT JOIN ordenes o ON o.idOrden = f.idOrden
             LEFT JOIN mesas m ON m.idMesa = o.idMesa
-            WHERE (f.idOrden IS NULL OR o.estado = 'Pagado')
+            WHERE (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)
         `;
 
         if (tipo === 'INGRESO' || tipo === 'GASTO') {
@@ -84,9 +84,16 @@ export class FinanzasService {
         const idUsuario = dto.idUsuario ?? (await this.resolveUsuarioId(nombreUsuario));
 
         const [result] = await pool.execute<ResultSetHeader>(
-            `INSERT INTO finanzas (idOrden, idUsuario, tipo, categoria, monto, detalle)
-             VALUES (?, ?, 'INGRESO', ?, ?, ?)`,
-            [dto.idOrden || null, idUsuario, dto.categoria, dto.monto, dto.detalle || null]
+            `INSERT INTO finanzas (idOrden, idUsuario, tipo, categoria, metodo_pago, monto, detalle)
+             VALUES (?, ?, 'INGRESO', ?, ?, ?, ?)`,
+            [
+                dto.idOrden || null,
+                idUsuario,
+                dto.categoria,
+                dto.metodo_pago || null,
+                dto.monto,
+                dto.detalle || null
+            ]
         );
 
         return {
@@ -96,10 +103,22 @@ export class FinanzasService {
             responsable: nombreUsuario || null,
             tipo: 'INGRESO',
             categoria: dto.categoria,
+            metodo_pago: dto.metodo_pago || null,
             monto: dto.monto,
             detalle: dto.detalle || null,
             fecha: new Date()
         };
+    }
+
+    static async eliminar(idTransaccion: number): Promise<{ mensaje: string; idTransaccion: number }> {
+        const [result] = await pool.execute<ResultSetHeader>(
+            'DELETE FROM finanzas WHERE idTransaccion = ?',
+            [idTransaccion]
+        );
+        if (result.affectedRows === 0) {
+            throw new HttpError(404, 'Transacción no encontrada');
+        }
+        return { mensaje: 'Transacción eliminada correctamente', idTransaccion };
     }
 
     // Corte diario (RF-09): resumen + lista de movimientos/tickets del día
@@ -121,32 +140,81 @@ export class FinanzasService {
              FROM finanzas f
              LEFT JOIN ordenes o ON o.idOrden = f.idOrden
              WHERE ${dateCondition}
-               AND (f.idOrden IS NULL OR o.estado = 'Pagado')`,
+               AND (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)`,
             dateParams
         );
 
         const [txRows] = await pool.execute<TransaccionRow[]>(
             `SELECT f.idTransaccion, f.idOrden, f.idUsuario, u.usuario AS responsable,
-                    f.tipo, f.categoria, f.monto, f.detalle, f.fecha,
-                    o.tipo_servicio, o.numero_ticket, m.numero_mesa
+                    f.tipo, f.categoria, f.metodo_pago, f.monto, f.detalle, f.fecha,
+                    o.tipo_servicio, o.numero_ticket, o.nombre_cliente, m.numero_mesa
              FROM finanzas f
              LEFT JOIN usuarios u ON u.idUsuario = f.idUsuario
              LEFT JOIN ordenes o ON o.idOrden = f.idOrden
              LEFT JOIN mesas m ON m.idMesa = o.idMesa
              WHERE ${dateCondition}
-               AND (f.idOrden IS NULL OR o.estado = 'Pagado')
+               AND (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)
              ORDER BY f.fecha DESC, f.idTransaccion DESC`,
             dateParams
         );
 
         const data = summaryRows[0] || {};
+        const transacciones = txRows.map((r) => ({ ...r, monto: Number(r.monto) }));
+
+        let efectivoTotal = 0;
+        let efectivoCount = 0;
+        let tarjetaTotal = 0;
+        let tarjetaCount = 0;
+        let comedorCount = 0;
+        let comedorTotal = 0;
+        let paraLlevarCount = 0;
+        let paraLlevarTotal = 0;
+        let telefonoCount = 0;
+        let telefonoTotal = 0;
+
+        for (const tx of transacciones) {
+            if (tx.tipo !== 'INGRESO') continue;
+            const mp = (tx.metodo_pago || '').toLowerCase();
+            const det = (tx.detalle || '').toLowerCase();
+            const cat = (tx.categoria || '').toLowerCase();
+
+            if (mp === 'tarjeta' || (!mp && det.includes('tarjeta'))) {
+                tarjetaTotal += tx.monto;
+                tarjetaCount += 1;
+            } else {
+                efectivoTotal += tx.monto;
+                efectivoCount += 1;
+            }
+
+            if (tx.tipo_servicio === 'Comedor' || (!tx.tipo_servicio && cat.includes('comedor'))) {
+                comedorCount += 1;
+                comedorTotal += tx.monto;
+            } else if (tx.tipo_servicio === 'Telefono' || (!tx.tipo_servicio && cat.includes('tel'))) {
+                telefonoCount += 1;
+                telefonoTotal += tx.monto;
+            } else if (tx.tipo_servicio === 'ParaLlevar' || (!tx.tipo_servicio && cat.includes('llevar'))) {
+                paraLlevarCount += 1;
+                paraLlevarTotal += tx.monto;
+            }
+        }
+
         return {
             fecha: fechaFiltro || String(data.fechaHoy || new Date().toISOString().slice(0, 10)),
             totalIngresos: Number(data.totalIngresos || 0),
             totalGastos: Number(data.totalGastos || 0),
             gananciaNeta: Number(data.gananciaNeta || 0),
             numeroTransacciones: Number(data.numeroTransacciones || 0),
-            transacciones: txRows.map((r) => ({ ...r, monto: Number(r.monto) }))
+            efectivoTotal,
+            efectivoCount,
+            tarjetaTotal,
+            tarjetaCount,
+            comedorCount,
+            comedorTotal,
+            paraLlevarCount,
+            paraLlevarTotal,
+            telefonoCount,
+            telefonoTotal,
+            transacciones
         };
     }
 
@@ -160,18 +228,26 @@ export class FinanzasService {
              FROM finanzas f
              LEFT JOIN ordenes o ON o.idOrden = f.idOrden
              WHERE f.fecha >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
-               AND (f.idOrden IS NULL OR o.estado = 'Pagado')`
+               AND (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)`
         );
 
         const [servicioRows] = await pool.execute<RowDataPacket[]>(
             `SELECT
                 COALESCE(SUM(CASE WHEN o.tipo_servicio = 'Comedor' THEN f.monto ELSE 0 END), 0) AS comedorTotal,
+                COUNT(DISTINCT CASE WHEN o.tipo_servicio = 'Comedor' THEN o.idOrden END) AS comedorCount,
                 COALESCE(SUM(CASE WHEN o.tipo_servicio = 'ParaLlevar' THEN f.monto ELSE 0 END), 0) AS paraLlevarTotal,
+                COUNT(DISTINCT CASE WHEN o.tipo_servicio = 'ParaLlevar' THEN o.idOrden END) AS paraLlevarCount,
+                COALESCE(SUM(CASE WHEN o.tipo_servicio = 'Telefono' THEN f.monto ELSE 0 END), 0) AS telefonoTotal,
+                COUNT(DISTINCT CASE WHEN o.tipo_servicio = 'Telefono' THEN o.idOrden END) AS telefonoCount,
+                COALESCE(SUM(CASE WHEN f.metodo_pago = 'Tarjeta' OR (f.metodo_pago IS NULL AND LOWER(COALESCE(f.detalle,'')) LIKE '%tarjeta%') THEN f.monto ELSE 0 END), 0) AS tarjetaTotal,
+                SUM(CASE WHEN f.metodo_pago = 'Tarjeta' OR (f.metodo_pago IS NULL AND LOWER(COALESCE(f.detalle,'')) LIKE '%tarjeta%') THEN 1 ELSE 0 END) AS tarjetaCount,
+                COALESCE(SUM(CASE WHEN NOT (f.metodo_pago = 'Tarjeta' OR (f.metodo_pago IS NULL AND LOWER(COALESCE(f.detalle,'')) LIKE '%tarjeta%')) THEN f.monto ELSE 0 END), 0) AS efectivoTotal,
+                SUM(CASE WHEN NOT (f.metodo_pago = 'Tarjeta' OR (f.metodo_pago IS NULL AND LOWER(COALESCE(f.detalle,'')) LIKE '%tarjeta%')) THEN 1 ELSE 0 END) AS efectivoCount,
                 COUNT(DISTINCT o.idOrden) AS totalOrdenes
              FROM finanzas f
-             INNER JOIN ordenes o ON o.idOrden = f.idOrden
+             LEFT JOIN ordenes o ON o.idOrden = f.idOrden
              WHERE f.tipo = 'INGRESO'
-               AND o.estado = 'Pagado'
+               AND (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)
                AND f.fecha >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)`
         );
 
@@ -183,7 +259,7 @@ export class FinanzasService {
              FROM finanzas f
              LEFT JOIN ordenes o ON o.idOrden = f.idOrden
              WHERE f.fecha >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
-               AND (f.idOrden IS NULL OR o.estado = 'Pagado')
+               AND (f.idOrden IS NULL OR o.estado = 'Pagado' OR o.pagado = 1)
              GROUP BY DATE_FORMAT(f.fecha, '%Y-%m-%d')
              ORDER BY dia ASC`
         );
@@ -197,10 +273,20 @@ export class FinanzasService {
         const margenNetoPct = ventasMes > 0 ? Number(((utilidadNeta / ventasMes) * 100).toFixed(1)) : 0;
 
         const comedorTotal = Number(s.comedorTotal || 0);
+        const comedorCount = Number(s.comedorCount || 0);
         const paraLlevarTotal = Number(s.paraLlevarTotal || 0);
-        const totalServicio = comedorTotal + paraLlevarTotal;
+        const paraLlevarCount = Number(s.paraLlevarCount || 0);
+        const telefonoTotal = Number(s.telefonoTotal || 0);
+        const telefonoCount = Number(s.telefonoCount || 0);
+        const totalServicio = comedorTotal + paraLlevarTotal + telefonoTotal;
         const comedorPct = totalServicio > 0 ? Math.round((comedorTotal / totalServicio) * 100) : 0;
-        const paraLlevarPct = totalServicio > 0 ? 100 - comedorPct : 0;
+        const telefonoPct = totalServicio > 0 ? Math.round((telefonoTotal / totalServicio) * 100) : 0;
+        const paraLlevarPct = totalServicio > 0 ? Math.max(0, 100 - comedorPct - telefonoPct) : 0;
+
+        const efectivoTotal = Number(s.efectivoTotal || 0);
+        const efectivoCount = Number(s.efectivoCount || 0);
+        const tarjetaTotal = Number(s.tarjetaTotal || 0);
+        const tarjetaCount = Number(s.tarjetaCount || 0);
 
         const totalOrdenes = Number(s.totalOrdenes || 0);
         const ticketPromedio =
@@ -221,9 +307,18 @@ export class FinanzasService {
             totalOrdenes,
             ticketPromedio,
             comedorTotal,
+            comedorCount,
             comedorPct,
             paraLlevarTotal,
+            paraLlevarCount,
             paraLlevarPct,
+            telefonoTotal,
+            telefonoCount,
+            telefonoPct,
+            efectivoTotal,
+            efectivoCount,
+            tarjetaTotal,
+            tarjetaCount,
             porDia
         };
     }

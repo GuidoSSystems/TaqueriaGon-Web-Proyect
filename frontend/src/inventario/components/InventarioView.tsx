@@ -26,11 +26,27 @@ const CATEGORIA_LABELS: Record<CategoriaProducto, string> = {
   Extra: 'Extras',
 };
 
+const BEBIDA_SUBCATEGORIAS = [
+  'Individual',
+  'Refrescos 600ml',
+  'Vidrio 500ml',
+  'Refrescos 355ml',
+  'Refrescos 350ml',
+  'Familiares',
+  'Jugos Del Valle',
+  'Aguas Frescas',
+  'Sabores Agua Fresca',
+  'Aguas 1L',
+  'Aguas ½ L',
+];
+
 type RowDraft = {
   precio: string;
   controla_stock: number;
   stock: string;
   disponible: number;
+  lleva_carne: number;
+  lleva_extras: number;
 };
 
 function toDraft(prod: ProductoInventario): RowDraft {
@@ -39,6 +55,9 @@ function toDraft(prod: ProductoInventario): RowDraft {
     controla_stock: prod.controla_stock,
     stock: String(prod.stock),
     disponible: prod.disponible,
+    lleva_carne: prod.lleva_carne ?? (prod.categoria === 'Antojito' ? 1 : 0),
+    lleva_extras:
+      prod.lleva_extras ?? (prod.categoria === 'Antojito' || prod.categoria === 'Snack' ? 1 : 0),
   };
 }
 
@@ -50,7 +69,10 @@ function isRowDirty(prod: ProductoInventario, draft?: RowDraft): boolean {
     Number(draft.precio) !== Number(prod.precio) ||
     draft.controla_stock !== prod.controla_stock ||
     (draft.controla_stock === 1 && Number(draft.stock) !== prod.stock) ||
-    draft.disponible !== prod.disponible
+    draft.disponible !== prod.disponible ||
+    draft.lleva_carne !== (prod.lleva_carne ?? (prod.categoria === 'Antojito' ? 1 : 0)) ||
+    draft.lleva_extras !==
+      (prod.lleva_extras ?? (prod.categoria === 'Antojito' || prod.categoria === 'Snack' ? 1 : 0))
   );
 }
 
@@ -76,6 +98,10 @@ export const InventarioView = () => {
   const [newStock, setNewStock] = useState<string>('0');
   const [newDisponible, setNewDisponible] = useState<boolean>(true);
   const [newTiempo, setNewTiempo] = useState<string>('5');
+  const [newLlevaCarne, setNewLlevaCarne] = useState<boolean>(true);
+  const [newLlevaExtras, setNewLlevaExtras] = useState<boolean>(true);
+  const [newSubcategoria, setNewSubcategoria] = useState<string>('Refrescos 600ml');
+  const [customSubcategoria, setCustomSubcategoria] = useState<string>('');
 
   // Confirmación de eliminación
   const [deleteTarget, setDeleteTarget] = useState<ProductoInventario | null>(null);
@@ -192,6 +218,8 @@ export const InventarioView = () => {
         controla_stock: d.controla_stock,
         stock: d.controla_stock === 1 ? Number(d.stock) : 0,
         disponible: d.disponible,
+        lleva_carne: d.lleva_carne,
+        lleva_extras: d.lleva_extras,
       });
 
       if (error) {
@@ -212,6 +240,15 @@ export const InventarioView = () => {
     }
   };
 
+  const subcategoriasBebidas = Array.from(
+    new Set([
+      ...BEBIDA_SUBCATEGORIAS,
+      ...productos
+        .filter((p) => p.categoria === 'Bebida' && p.subcategoria && p.subcategoria.trim())
+        .map((p) => p.subcategoria!.trim()),
+    ])
+  );
+
   const resetNewForm = () => {
     setNewNombre('');
     setNewCategoria('Antojito');
@@ -220,6 +257,7 @@ export const InventarioView = () => {
     setNewStock('0');
     setNewDisponible(true);
     setNewTiempo('5');
+    setCustomSubcategoria('');
   };
 
   const handleCreateProducto = async (e: FormEvent<HTMLFormElement>) => {
@@ -288,28 +326,77 @@ export const InventarioView = () => {
       return;
     }
 
-    setSaving(true);
-    const { data, error } = await crearProducto({
-      nombre: nombreLimpio,
-      categoria: newCategoria,
-      precio: precioNum,
-      stock: stockNum,
-      controla_stock: newControlaStock ? 1 : 0,
-      disponible: newDisponible ? 1 : 0,
-      tiempo_estimado_min: tiempoNum,
-    });
-    setSaving(false);
+    const subcatFinal =
+      newCategoria === 'Bebida'
+        ? newSubcategoria === '__NEW__'
+          ? customSubcategoria.trim()
+          : newSubcategoria
+        : null;
 
-    if (error || !data) {
-      setFeedback({ type: 'error', text: error || 'No se pudo crear el producto.' });
+    if (newCategoria === 'Bebida' && newSubcategoria === '__NEW__' && !subcatFinal) {
+      setFeedback({
+        type: 'error',
+        text: 'Escribe el nombre de la nueva subcategoría / presentación (ej. Boing).',
+      });
       return;
     }
 
-    resetNewForm();
-    setShowNewForm(false);
+    // Permite crear varios sabores separados por coma en una sola vez (ej. "Mango, Guayaba, Uva")
+    const nombresACrear =
+      newCategoria === 'Bebida' && nombreLimpio.includes(',')
+        ? nombreLimpio
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [nombreLimpio];
+
+    setSaving(true);
+    const isFood = newCategoria === 'Antojito' || newCategoria === 'Snack';
+    const creados: string[] = [];
+    const erroresCrear: string[] = [];
+
+    for (const nombreItem of nombresACrear) {
+      const { data, error } = await crearProducto({
+        nombre: nombreItem,
+        categoria: newCategoria,
+        precio: precioNum,
+        stock: stockNum,
+        controla_stock: newControlaStock ? 1 : 0,
+        disponible: newDisponible ? 1 : 0,
+        tiempo_estimado_min: tiempoNum,
+        lleva_carne: isFood && newLlevaCarne ? 1 : 0,
+        lleva_extras: isFood && newLlevaExtras ? 1 : 0,
+        subcategoria: subcatFinal,
+      });
+      if (error || !data) {
+        erroresCrear.push(`${nombreItem}: ${error || 'Error al crear'}`);
+      } else {
+        creados.push(data.nombre);
+      }
+    }
+    setSaving(false);
+
+    if (erroresCrear.length > 0 && creados.length === 0) {
+      setFeedback({ type: 'error', text: erroresCrear.join(' | ') });
+      return;
+    }
+
+    if (newCategoria === 'Bebida' && subcatFinal && subcatFinal !== 'Individual') {
+      // Mantener la subcategoría recién creada seleccionada para seguir agregando sabores rápido
+      setNewNombre('');
+      setNewSubcategoria(subcatFinal);
+      setCustomSubcategoria('');
+    } else {
+      resetNewForm();
+      setShowNewForm(false);
+    }
+
     setFeedback({
       type: 'success',
-      text: `Producto "${data.nombre}" agregado al catálogo.`,
+      text:
+        creados.length > 1
+          ? `${creados.length} productos agregados en "${subcatFinal}": ${creados.join(', ')}.`
+          : `Producto "${creados[0]}" agregado al catálogo${subcatFinal ? ` (${subcatFinal})` : ''}.`,
     });
     await loadInventario();
   };
@@ -424,12 +511,20 @@ export const InventarioView = () => {
           <form className="new-product-form" onSubmit={handleCreateProducto} noValidate>
             <div className="form-grid">
               <div className="field field-wide">
-                <label htmlFor="new-nombre">Nombre</label>
+                <label htmlFor="new-nombre">
+                  {newCategoria === 'Bebida'
+                    ? 'Nombre / Sabores (puedes separar varios con coma)'
+                    : 'Nombre'}
+                </label>
                 <input
                   id="new-nombre"
                   type="text"
                   maxLength={100}
-                  placeholder="Ej. Agua de Limón 1L"
+                  placeholder={
+                    newCategoria === 'Bebida'
+                      ? 'Ej. Boing Mango, Boing Guayaba, Boing Uva'
+                      : 'Ej. Agua de Limón 1L'
+                  }
                   value={newNombre}
                   onChange={(e) => setNewNombre(e.target.value)}
                 />
@@ -440,7 +535,21 @@ export const InventarioView = () => {
                 <select
                   id="new-categoria"
                   value={newCategoria}
-                  onChange={(e) => setNewCategoria(e.target.value as CategoriaProducto)}
+                  onChange={(e) => {
+                    const cat = e.target.value as CategoriaProducto;
+                    setNewCategoria(cat);
+                    if (cat === 'Antojito') {
+                      setNewLlevaCarne(true);
+                      setNewLlevaExtras(true);
+                    } else if (cat === 'Snack') {
+                      setNewLlevaCarne(false);
+                      setNewLlevaExtras(true);
+                    } else {
+                      setNewLlevaCarne(false);
+                      setNewLlevaExtras(false);
+                    }
+                    if (cat === 'Carne') setNewPrecio('0');
+                  }}
                 >
                   {CATEGORIAS_PRODUCTO.map((cat) => (
                     <option key={cat} value={cat}>
@@ -449,6 +558,40 @@ export const InventarioView = () => {
                   ))}
                 </select>
               </div>
+
+              {newCategoria === 'Bebida' && (
+                <>
+                  <div className="field">
+                    <label htmlFor="new-subcategoria">Subcategoría / Presentación en POS</label>
+                    <select
+                      id="new-subcategoria"
+                      value={newSubcategoria}
+                      onChange={(e) => setNewSubcategoria(e.target.value)}
+                    >
+                      {subcategoriasBebidas.map((sub) => (
+                        <option key={sub} value={sub}>
+                          {sub === 'Individual' ? 'Bebida individual (sin agrupar)' : sub}
+                        </option>
+                      ))}
+                      <option value="__NEW__">+ Crear nueva subcategoría / presentación...</option>
+                    </select>
+                  </div>
+
+                  {newSubcategoria === '__NEW__' && (
+                    <div className="field">
+                      <label htmlFor="new-custom-subcat">Nombre de nueva subcategoría</label>
+                      <input
+                        id="new-custom-subcat"
+                        type="text"
+                        maxLength={60}
+                        placeholder="Ej. Boing, Jugos 500ml..."
+                        value={customSubcategoria}
+                        onChange={(e) => setCustomSubcategoria(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
 
               <div className="field">
                 <label htmlFor="new-precio">Precio (MXN)</label>
@@ -507,6 +650,27 @@ export const InventarioView = () => {
                   />
                   <span>Disponible en POS</span>
                 </label>
+
+                {(newCategoria === 'Antojito' || newCategoria === 'Snack') && (
+                  <>
+                    <label className="check-item">
+                      <input
+                        type="checkbox"
+                        checked={newLlevaCarne}
+                        onChange={(e) => setNewLlevaCarne(e.target.checked)}
+                      />
+                      <span>Elegir carne en POS</span>
+                    </label>
+                    <label className="check-item">
+                      <input
+                        type="checkbox"
+                        checked={newLlevaExtras}
+                        onChange={(e) => setNewLlevaExtras(e.target.checked)}
+                      />
+                      <span>Elegir extras en POS</span>
+                    </label>
+                  </>
+                )}
               </div>
 
               <div className="new-form-btns">

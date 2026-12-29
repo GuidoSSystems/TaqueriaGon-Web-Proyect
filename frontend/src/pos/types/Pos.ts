@@ -1,6 +1,6 @@
-export type NavTab = 'pos' | 'mesas' | 'cocina' | 'inventario' | 'corte' | 'finanzas';
+export type NavTab = 'pos' | 'mesas' | 'parallevar' | 'cocina' | 'inventario' | 'corte' | 'finanzas';
 
-export type TipoServicio = 'Comedor' | 'ParaLlevar';
+export type TipoServicio = 'Comedor' | 'ParaLlevar' | 'Telefono';
 
 export type PosStep = 'qty' | 'product' | 'meat' | 'price' | 'extras';
 
@@ -13,6 +13,9 @@ export type ProductoInventario = {
   controla_stock: number;
   disponible: number;
   tiempo_estimado_min: number;
+  lleva_carne?: number;
+  lleva_extras?: number;
+  subcategoria?: string | null;
 };
 
 export type Mesa = {
@@ -51,7 +54,17 @@ export type CrearOrdenPayload = {
   tipo_servicio: TipoServicio;
   idMesa?: number | null;
   numero_ticket?: number | null;
+  nombre_cliente?: string | null;
   complementos_llevar?: string | null;
   prioridad?: number;
+  pagado_al_crear?: boolean;
+  metodo_pago?: 'Efectivo' | 'Tarjeta' | null;
+  personas: PersonaOrdenPayload[];
+};
+
+export type EditarOrdenPayload = {
+  complementos_llevar?: string | null;
+  nombre_cliente?: string | null;
+  numero_ticket?: number | null;
   personas: PersonaOrdenPayload[];
 };

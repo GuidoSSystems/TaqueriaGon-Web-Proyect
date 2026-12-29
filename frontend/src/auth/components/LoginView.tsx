@@ -69,7 +69,7 @@ export const LoginView = ({ onLoginSuccess }: LoginViewProps) => {
     <main className="login-wrapper">
       <section className="login-card">
         <div className="login-logo">
-          <img src="/images/logoTG.jpeg" alt="Logo Taquería Gon" />
+          <img src="/images/logoTG.png" alt="Logo Taquería Gon" />
         </div>
         <h1>Taquería Gon</h1>
         <p className="login-subtitle">Inicia sesión para continuar</p>

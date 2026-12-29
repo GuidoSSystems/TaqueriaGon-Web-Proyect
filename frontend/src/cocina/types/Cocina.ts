@@ -20,8 +20,9 @@ export interface OrdenKDS {
   idOrden: number;
   idMesa: number | null;
   numero_mesa: number | null;
-  tipo_servicio: 'Comedor' | 'ParaLlevar';
+  tipo_servicio: 'Comedor' | 'ParaLlevar' | 'Telefono';
   numero_ticket: number | null;
+  nombre_cliente?: string | null;
   complementos_llevar: string | null;
   estado: string;
   prioridad: number;

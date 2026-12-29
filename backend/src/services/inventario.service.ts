@@ -8,7 +8,7 @@ type ProductoRow = ProductoInventario & RowDataPacket;
 
 export class InventarioService {
     static async getAll(categoria?: string, soloDisponibles = false): Promise<ProductoInventario[]> {
-        let query = 'SELECT idProd, nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min FROM inventario WHERE 1=1';
+        let query = 'SELECT idProd, nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min, lleva_carne, lleva_extras, subcategoria FROM inventario WHERE 1=1';
         const params: any[] = [];
 
         if (categoria) {
@@ -28,7 +28,7 @@ export class InventarioService {
 
     static async getById(idProd: number): Promise<ProductoInventario> {
         const [rows] = await pool.execute<ProductoRow[]>(
-            'SELECT idProd, nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min FROM inventario WHERE idProd = ?',
+            'SELECT idProd, nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min, lleva_carne, lleva_extras, subcategoria FROM inventario WHERE idProd = ?',
             [idProd]
         );
         if (rows.length === 0) {
@@ -50,8 +50,8 @@ export class InventarioService {
         let result: ResultSetHeader;
         try {
             const [res] = await pool.execute<ResultSetHeader>(
-                `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO inventario (nombre, categoria, precio, stock, controla_stock, disponible, tiempo_estimado_min, lleva_carne, lleva_extras, subcategoria)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     dto.nombre,
                     dto.categoria,
@@ -59,7 +59,10 @@ export class InventarioService {
                     dto.stock ?? 0,
                     dto.controla_stock ?? 0,
                     dto.disponible ?? 1,
-                    dto.tiempo_estimado_min ?? 5
+                    dto.tiempo_estimado_min ?? 5,
+                    dto.lleva_carne ?? 1,
+                    dto.lleva_extras ?? 1,
+                    dto.subcategoria ?? null
                 ]
             );
             result = res;
@@ -79,7 +82,10 @@ export class InventarioService {
             stock: dto.stock ?? 0,
             controla_stock: dto.controla_stock ?? 0,
             disponible: dto.disponible ?? 1,
-            tiempo_estimado_min: dto.tiempo_estimado_min ?? 5
+            tiempo_estimado_min: dto.tiempo_estimado_min ?? 5,
+            lleva_carne: dto.lleva_carne ?? 1,
+            lleva_extras: dto.lleva_extras ?? 1,
+            subcategoria: dto.subcategoria ?? null
         };
     }
 
@@ -126,6 +132,18 @@ export class InventarioService {
         if (dto.tiempo_estimado_min !== undefined) {
             campos.push('tiempo_estimado_min = ?');
             valores.push(dto.tiempo_estimado_min);
+        }
+        if (dto.lleva_carne !== undefined) {
+            campos.push('lleva_carne = ?');
+            valores.push(dto.lleva_carne);
+        }
+        if (dto.lleva_extras !== undefined) {
+            campos.push('lleva_extras = ?');
+            valores.push(dto.lleva_extras);
+        }
+        if (dto.subcategoria !== undefined) {
+            campos.push('subcategoria = ?');
+            valores.push(dto.subcategoria);
         }
 
         if (campos.length > 0) {

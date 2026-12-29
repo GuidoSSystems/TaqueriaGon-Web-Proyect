@@ -26,11 +26,15 @@ export type OrdenActiva = {
   numero_mesa?: number | null;
   tipo_servicio: TipoServicio;
   numero_ticket?: number | null;
+  nombre_cliente?: string | null;
   complementos_llevar?: string | null;
   estado: 'Pendiente' | 'Servido' | 'Pagado' | 'Cancelado';
+  pagado?: number;
+  entregado?: number;
   prioridad: number;
   fecha_creacion: string;
   total: number;
+  monto_abonado?: number;
   metodo_pago?: 'Efectivo' | 'Tarjeta';
   monto_recibido?: number;
   cambio?: number;
